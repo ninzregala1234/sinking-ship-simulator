@@ -1,0 +1,16 @@
+# Unity makes these by itself
+Library/
+Temp/
+Obj/
+Logs/
+UserSettings/
+Builds/
+web-build/
+MemoryCaptures/
+*.csproj
+*.sln
+*.slnx
+.vs/
+.vscode/
+.idea/
+.utmp/
