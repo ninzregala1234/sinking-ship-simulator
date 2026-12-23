@@ -3,13 +3,19 @@ RMS Titanic model by Union (krprom) on Sketchfab, CC BY 4.0. Changed: fewer tria
 sketchfab.com/3d-models/rms-titanic-f0a6aa63294f45a2bf330c28502b2b67
 
 People
-Flat cap, 50s updo hair and braid bun hair by Elvaerwyn, MakeHuman community, CC BY 4.0. Changed: fewer triangles, coloured.
-Sailor's patrol cap by Mindfront, MakeHuman community, CC BY 4.0. Changed: fewer triangles, coloured.
-Bowler hat by culturalibre, MakeHuman community, CC BY. Changed: fewer triangles, coloured.
-static.makehumancommunity.org
+Bowler hat ("cl_bowler_hat") by culturalibre, MakeHuman community, CC BY (no version given by the maker). Changed: fewer triangles, coloured.
+makehumancommunity.org/node/3089
+50s updo hair ("elvs_50s_updo") by Elvaerwyn, MakeHuman community, CC BY (no version given by the maker). Changed: fewer triangles, coloured.
+makehumancommunity.org/node/2001
+Braid bun hair ("elvs_braid_bun") by Elvaerwyn, MakeHuman community, CC BY (no version given by the maker). Changed: fewer triangles, coloured.
+makehumancommunity.org/node/2177
+Flat cap ("elvs_male_flat_cap1") by Elvaerwyn, MakeHuman community, CC BY 4.0. Changed: fewer triangles, coloured.
+makehumancommunity.org/node/1814
+Patrol cap ("mindfront_patrol_cap") by Mindfront (Sweden), MakeHuman community, CC BY 4.0. Changed: fewer triangles, coloured.
+makehumancommunity.org/node/841
 Bodies, skins, shoes and short hair by the MakeHuman team, CC0.
-Suits and long skirt by MRT (toigo), MakeHuman community, CC0.
-Movements from the Universal Animation Library by Quaternius, CC0.
+Suits and long skirt by Margaret Toigo (MRT), MakeHuman community, CC0.
+Movements from the Universal Animation Library 1 and 2 by Quaternius, CC0.
 
 Port and sky
 Buildings, crates, barrel, street lamp, hand truck, lifebuoy, cobblestones and sky picture from Poly Haven, CC0.
@@ -20,4 +26,6 @@ Aileron by Sora Sagano, dotcolon.net, CC0.
 
 Licences
 CC BY 4.0: creativecommons.org/licenses/by/4.0
+CC BY, all versions: creativecommons.org/licenses/by
+CC0: creativecommons.org/publicdomain/zero/1.0
 SIL Open Font License: openfontlicense.org

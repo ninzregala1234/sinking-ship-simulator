@@ -1,7 +1,7 @@
 Shader "Sinking Ship/Port"
 {
     // The harbour town: stone, brick, painted boards, roofs, planks, hills and trees, all drawn with sums. Point colour alpha * 32 = kind.
-    Properties { [NoScaleOffset] _Walls ("Walls", 2DArray) = "" {} [NoScaleOffset] _Kit ("Kit", 2DArray) = "" {} }
+    Properties { [NoScaleOffset] _Walls ("Walls", 2DArray) = "" {} [NoScaleOffset] _Kit ("Kit", 2DArray) = "" {} _Low ("How much lower the water stands (dry dock)", Float) = 0 }
     SubShader
     {
         Tags { "RenderPipeline"="UniversalPipeline" "RenderType"="Opaque" "Queue"="Geometry" }
@@ -10,6 +10,9 @@ Shader "Sinking Ship/Port"
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
         TEXTURE2D_ARRAY(_Walls); SAMPLER(sampler_Walls); TEXTURE2D_ARRAY(_Kit); SAMPLER(sampler_Kit);
+        CBUFFER_START(UnityPerMaterial)
+            float _Low;
+        CBUFFER_END
         #include "../Ship/Damage.hlsl"
         struct A { float4 pos : POSITION; float3 n : NORMAL; half4 c : COLOR; float2 uv : TEXCOORD0; };
         ENDHLSL
@@ -20,7 +23,7 @@ Shader "Sinking Ship/Port"
             #pragma target 3.5
             #pragma vertex vert
             #pragma fragment frag
-            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
+            #pragma multi_compile _MAIN_LIGHT_SHADOWS_CASCADE      // always on: without it a second set of shaders is made in the middle of the game when nothing in view has a shadow (stop of 1 to 3 s)
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             struct V { float4 pos : SV_POSITION; float3 world : TEXCOORD0; float3 n : TEXCOORD1; float2 uv : TEXCOORD2; half4 c : COLOR; nointerpolation half kind : TEXCOORD3; };
             V vert(A v) { V o; o.world = TransformObjectToWorld(v.pos.xyz); o.pos = TransformWorldToHClip(o.world); o.n = TransformObjectToWorldNormal(v.n); o.uv = v.uv; o.c = v.c; o.kind = round(v.c.a * 32); return o; }
@@ -34,7 +37,7 @@ Shader "Sinking Ship/Port"
                 if (kind > .5 && kind < 1.5)                                                                   // big stone blocks, dark and green near the water
                 {
                     float row = floor(uv.y / .9), s = max(Line(uv.y / .9, .03, d.y / .9), Line(uv.x / 2.2 + row * .5, .012, d.x / 2.2)); c *= 1 - .45 * s; c *= .8 + .4 * Lump(float3(floor(uv.x / 2.2 + row * .5), row, 2)); c *= .85 + .3 * Lump(w * .35);
-                    c = lerp(c, half3(.018, .026, .014), saturate((1.8 - w.y + Lump(w * .5)) * .7) * .85); shine = lerp(.2, .6, saturate(1.2 - w.y));
+                    c = lerp(c, half3(.018, .026, .014), saturate((1.8 + _Low - w.y + Lump(w * .5)) * .7) * .85); shine = lerp(.2, .6, saturate(1.2 + _Low - w.y));
                 }
                 else if (kind > 1.5 && kind < 3.5)                                                             // houses: 2 brick, 3 painted boards
                 {

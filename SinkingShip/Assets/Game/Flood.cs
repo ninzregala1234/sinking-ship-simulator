@@ -102,7 +102,14 @@ public class Flood
     public bool Resting { get { foreach (var p in parts) if (p.touch < 2 || Mathf.Abs(p.vy) + Mathf.Abs(p.vp) > .0004f) return false; return true; } }
     public float Average { get { float s = 0; foreach (var p in parts) s += p.Average; return s / parts.Length; } }
 
-    public void Reset() { parts = new[] { new Piece(-Vessel.Half, Vessel.Half, Rooms) }; time = 0; }
+    /// Water that comes in from above, over the deck and through broken windows. share: of all her rooms together. The pumps can win from a little of it; a lot of it is as bad as a hole.
+    public void Wash(float z, float share)
+    {
+        if (share <= 0) return; damp = true; var p = Part(z); int n = p.fill.Length, r = p.RoomAt(z); share *= n; for (int i = 0; i < n; i++) p.fill[i] = Mathf.Min(1, p.fill[i] + share * (i == r ? .5f : Mathf.Abs(i - r) == 1 ? r == 0 || r == n - 1 ? .5f : .25f : 0));
+        if (Average > .24f) time = Mathf.Max(time, .001f);
+    }
+    bool damp;
+    public void Reset() { damp = false; parts = new[] { new Piece(-Vessel.Half, Vessel.Half, Rooms) }; time = 0; }
 
     /// A hit at z, on the right side (+1) or left side (-1).
     /// Power 1 is a torpedo. A bomb is less: it only cracks the plates below.
@@ -123,7 +130,8 @@ public class Flood
 
     public void Step(float dt)
     {
-        if (!Hit) return; dt *= speed * Vessel.Speed; time += dt;
+        if (!Hit) { if (!damp) return; if (Average < .001f && Mathf.Abs(y) < .02f) { Reset(); return; } parts[0].Step(dt, 0, bed); foreach (var p in parts) for (int i = 0; i < p.fill.Length; i++) p.fill[i] = Mathf.Max(0, p.fill[i] - .0011f * dt); return; }        // only wet: the pumps slowly win
+        dt *= speed * Vessel.Speed; time += dt;
         for (int i = 0; i < parts.Length; i++) parts[i].Step(dt, parts.Length == 1 ? 0 : i == 0 ? 1 : -1, bed);
     }
 }

@@ -26,10 +26,12 @@ public class Storm : Attack
     }
     void OnDestroy() { Shader.SetGlobalFloat(Level, 0); Shader.SetGlobalFloat(Light_, 0); }
 
-    public override bool Launch(Vector3 at, bool onShip, float s) { wait = left > 0 ? .4f : 5.5f; if (left <= 0) strikes = 0; left = lasts; return true; }
+    public override bool Launch(Vector3 at, bool onShip, float s) { most = 1; mild = false; wait = left > 0 ? .4f : 5.5f; if (left <= 0) strikes = 0; left = lasts; return true; }
 
     /// Voyage: it goes on as long as she is in it, and most lightning goes into the sea.
-    public void Keep() { mild = true; if (left <= 0) Launch(Vector3.zero, false, 1); else left = Mathf.Max(left, 4); if (left > 4) left = 4; } bool mild;
+    public void Keep() { Hold(1, true); } bool mild; float most = 1;
+    /// The typhoon and the rogue wave: hold the weather at this strength. strong: also when a storm of its own is raging.
+    public void Hold(float level_, bool strong) { if (left > 4 && !strong) return; if (left <= 0) Launch(Vector3.zero, false, 1); mild = true; most = level_; left = 4; }
     void Look()
     {
         float k = Smooth(level); Shader.SetGlobalFloat(Level, level); Shader.SetGlobalFloat(Light_, flash); sea.roughness = Mathf.Lerp(calmSea, roughSea, k);
@@ -40,7 +42,7 @@ public class Storm : Attack
     void Update()
     {
         float dt = Time.deltaTime; if (left > 0) left -= dt; bool on = left > 0; if (!on && level <= 0 && fires.Count == 0 && shown > 1) return;
-        float was = level; level = Mathf.MoveTowards(level, on ? 1 : 0, dt / (on ? 6f : 14f)); effects.Rain(Mathf.Clamp01(level * 1.6f - .6f), dt);
+        float was = level; level = Mathf.MoveTowards(level, on ? most : 0, dt / (on && level < most ? 6f : 14f)); effects.Rain(Mathf.Clamp01(level * 1.6f - .6f), dt);
         if (on && level > .75f && (wait -= dt) < 0) { Strike(); wait = Random.Range(3.2f, 7.5f); }
         shown += Mathf.Min(dt, Time.unscaledDeltaTime * 2); float s = shown < .07f ? 1 : shown < .12f ? .15f : shown < .26f ? .85f : Mathf.Max(0, .5f - (shown - .26f) * 2.2f); flash = s;
         for (int i = 0; i < lines.Length; i++) { var l = lines[i]; if (!l.enabled) continue; if (s <= .02f) { l.enabled = false; continue; } Color c = l.startColor; c.a = s * (i == 0 ? .16f : 1); l.startColor = c; if (i == 0) l.endColor = c; else { c.a *= i < 2 ? 1 : .35f; l.endColor = c; } }
@@ -93,5 +95,5 @@ public class Storm : Attack
         }
     }
 
-    public override void Clear() { left = level = flash = 0; shown = 9; fires.Clear(); foreach (var l in lines) l.enabled = false; Look(); }
+    public override void Clear() { most = 1; mild = false; left = level = flash = 0; shown = 9; fires.Clear(); foreach (var l in lines) l.enabled = false; Look(); }
 }

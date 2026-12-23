@@ -172,7 +172,12 @@ public partial class Port : MonoBehaviour
         Look(Stone, 172, 166, 152); Box(430, 442, -4, 4.6f, Quay - 10, 158); Look(Stone, 186, 180, 166); Beam(new Vector3(436, -4, 150), new Vector3(436, 6, 150), 9, 14, 8); for (int k = 0; k < 5; k++) { if (k % 2 == 0) Look(Plain, 238, 234, 224); else Look(Plain, 188, 44, 36); Beam(new Vector3(436, 6 + k * 4.4f, 150), new Vector3(436, 6 + (k + 1) * 4.4f, 150), 3.3f - k * .22f, 18, 3.3f - (k + 1) * .22f); }
         Look(Plain, 40, 44, 46); Beam(new Vector3(436, 28, 150), new Vector3(436, 28.6f, 150), 3.1f, 16); Disc(new Vector3(436, 28.6f, 150), Vector3.right, 3.1f, true); Look(Shiny, 250, 238, 190); Beam(new Vector3(436, 28.6f, 150), new Vector3(436, 31.4f, 150), 1.6f, 10); Look(Plain, 188, 44, 36); Spike(436, 150, 31.4f, 2.1f, 2.4f, 12);
         Crane(110, Quay - 7, Deck, 20); Crane(240, Quay - 7, Deck, -30); Crane(330, Quay - 7, Deck, 10); Crane(-200, Quay - 7, Deck, 25);
-        // small boats in the harbour
+        if (isle) Boats();
+    }
+    /// The small boats at the quay sink and rise with the sea in a tsunami.
+    public void Skiffs(float y, bool there) { if (!skiffs) return; skiffs.transform.localPosition = Vector3.up * y; skiffs.gameObject.SetActive(there); } Renderer skiffs;
+    void Boats()
+    {
         for (int i = 0; i < 9; i++) { float x = i < 5 ? 120 + i * 17 : -330 + i * 22, z = Quay + 9 + i % 2 * 5; int c = i % 5; Skiff(new Vector3(x, 0, z), R(-14, 14) + 90, R(9, 14), c); }
     }
     void Skiff(Vector3 at, float turn, float len, int c)
@@ -212,7 +217,7 @@ public partial class Port : MonoBehaviour
     void OnDestroy() { if (me == this) me = null; }
     void Start()
     {
-        var l = new List<Renderer>(); if (!isle) { Hills(); l.Add(Done("Hills")); } Pier(); l.Add(pierHere = Done("Pier")); Things(); props = Done("Things"); Put(0, Vector3.zero, 0, 1); near = new Renderer[19]; near[0] = Done("Near wall"); for (int i = 0; i < 19; i++) { if (i > 0) near[i] = Instantiate(near[0], transform); near[i].transform.localPosition = new Vector3(-28.9f, Deck, -120 + i * 12); near[i].transform.localRotation = Quaternion.Euler(0, -90, 0); } Town(); l.Add(townHere = Done("Town")); if (isle) { Raise(Island); l.Clear(); pierHere.enabled = townHere.enabled = false; StartCoroutine(Others()); } else { Trees(); l.Add(Done("Trees")); } Gangways(); var g = Done("Gangways"); l.Add(g); gang = g.transform; parts = l.ToArray();
+        var l = new List<Renderer>(); if (!isle) { Hills(); l.Add(Done("Hills")); } Pier(); l.Add(pierHere = Done("Pier")); Things(); props = Done("Things"); Put(0, Vector3.zero, 0, 1); near = new Renderer[19]; near[0] = Done("Near wall"); for (int i = 0; i < 19; i++) { if (i > 0) near[i] = Instantiate(near[0], transform); near[i].transform.localPosition = new Vector3(-28.9f, Deck, -120 + i * 12); near[i].transform.localRotation = Quaternion.Euler(0, -90, 0); } Town(); l.Add(townHere = Done("Town")); if (!isle) { Boats(); l.Add(skiffs = Done("Skiffs")); } if (isle) { Raise(Island); l.Clear(); pierHere.enabled = townHere.enabled = false; StartCoroutine(Others()); } else { Trees(); l.Add(Done("Trees")); } Gangways(); var g = Done("Gangways"); l.Add(g); gang = g.transform; parts = l.ToArray();
         float[] zs = { 124, 112, 60, -62, -112, -126 }, to = { 157, 82, 105, -97.5f, -75, -142.5f }; if (!Ships.Now.titanic) for (int i = 0; i < 6; i++) { float k = Vessel.Size, b = Vessel.Berth.z; to[i] = Mathf.Clamp(to[i] * k + b, -225, 157); if (i == 1) to[i] = Mathf.Min(to[i], 120); if (i == 4) to[i] = Mathf.Max(to[i], -190); zs[i] = Mathf.Clamp(zs[i] * k, to[i] - b - 60, to[i] - b + 60); } ropes = new LineRenderer[6]; for (int i = 0; i < 6; i++) { float half = ShipMap.Half(Mathf.Min(8, Vessel.Side - .6f), zs[i]); tie[i] = new Vector3(-half + .15f, Vessel.Side + .4f + Mathf.Max(0, Mathf.Abs(zs[i]) - 80) * .03f, zs[i]); cleat[i] = new Vector3(Edge - 1.2f, Deck + .6f, to[i]); ropes[i] = new GameObject("Mooring rope").AddComponent<LineRenderer>(); ropes[i].transform.SetParent(transform, false); ropes[i].sharedMaterial = rope; ropes[i].positionCount = 9; ropes[i].startWidth = ropes[i].endWidth = .17f; }
     }
     void LateUpdate()

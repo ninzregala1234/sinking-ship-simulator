@@ -1,10 +1,11 @@
 // The storm, shared by the sky, the sea and the ship, so they always match. _Storm: 0 fine weather, 1 full storm.
 #ifndef SINKING_STORM
 #define SINKING_STORM
-float _Storm, _Flash; float4 _FlashDir;     // lightning now, and where it is
+float4 _GaleTone; float _Storm, _Flash; float4 _FlashDir;     // lightning now, and where it is
 float3 StormSky(float3 d)
 {
     float h = saturate(d.y); float3 c = lerp(float3(.27, .305, .33), float3(.085, .102, .12), saturate(pow(h, .55) * 1.25));
+    c = lerp(c, c * _GaleTone.rgb, _GaleTone.w);        // the greener light of a typhoon
     float near = saturate(dot(normalize(float3(d.x, .25, d.z)), normalize(float3(_FlashDir.x, .25, _FlashDir.z)))); near *= near; near *= near;
     return c + float3(.62, .74, 1) * _Flash * (.10 + 1.1 * near * near) * (1.1 - h * .6);
 }

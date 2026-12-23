@@ -45,7 +45,7 @@ Shader "Sinking Ship/People"
             #pragma target 3.5
             #pragma vertex vert
             #pragma fragment frag
-            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
+            #pragma multi_compile _MAIN_LIGHT_SHADOWS_CASCADE      // always on: without it a second set of shaders is made in the middle of the game when nothing in view has a shadow (stop of 1 to 3 s)
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             struct V { float4 pos : SV_POSITION; float3 world : TEXCOORD0; float3 n : TEXCOORD1; half4 c : TEXCOORD2; half3 plain : TEXCOORD3; float2 uv : TEXCOORD4; };
             V vert(A v) { V o; float4 c; float3 pl; Pose(v, o.world, o.n, c, pl); o.c = c; o.plain = pl; o.uv = v.uv; o.pos = TransformWorldToHClip(o.world); return o; }

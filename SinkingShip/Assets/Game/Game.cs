@@ -8,7 +8,7 @@ public class Game : MonoBehaviour
 {
     public Sinking ship; public Effects effects; public GameObject torpedoModel, bombModel, list; public Button attackButton, restartButton, speedButton, diveButton; public Sprite[] divePictures; public Button[] picks;
     public Sprite attackPicture; public Sprite[] weaponPictures, hintPictures;       // the same order as the list
-    public const int Torpedo = 0, Bomb = 1, Mine = 2, Iceberg = 3, Storm = 4, Ram = 5, Boiler = 6, Split = 7; int weapon; float horn; public Attack[] others;       // others: from Mine on
+    public const int Torpedo = 0, Bomb = 1, Mine = 2, Iceberg = 3, Storm = 4, Ram = 5, Boiler = 6, Split = 7, Typhoon = 8, Rogue = 9, Tsunami = 10; int weapon; public GameObject weather; public Button[] skies; float horn; public Attack[] others;       // others: from Mine on
     public Sprite[] speedPictures;               // 1x, 2x, 5x, 10x
     public Button soundButton; public Sprite[] soundPictures;                    // on, off
     static readonly float[] Speeds = { 1, 2, 5, 10 }; int gear;
@@ -23,11 +23,11 @@ public class Game : MonoBehaviour
     void Awake()
     {
         for (int i = 0; i < 3; i++) { bombs[i] = new Drop { t = Instantiate(bombModel, transform).transform }; bombs[i].t.gameObject.SetActive(false); shots[i] = new Shot { t = Instantiate(torpedoModel, transform).transform }; shots[i].t.gameObject.SetActive(false); }
-        foreach (var b in picks) b.onClick.AddListener(Click); foreach (var b in new[] { attackButton, restartButton, speedButton, soundButton, diveButton }) b.onClick.AddListener(Click);
+        foreach (var b in picks) b.onClick.AddListener(Click); foreach (var b in skies) b.onClick.AddListener(Click); weather.SetActive(false); for (int i = 0; i < skies.Length; i++) { int w = i == 0 ? Storm : Typhoon + i - 1; skies[i].onClick.AddListener(() => Sky(w)); } foreach (var b in new[] { attackButton, restartButton, speedButton, soundButton, diveButton }) b.onClick.AddListener(Click);
         soundButton.onClick.AddListener(() => { Sounds.Off = !Sounds.Off; ShowSound(); });
         diveButton.onClick.AddListener(() => { OrbitCamera.Dive = !OrbitCamera.Dive; });
         torpedoModel.SetActive(false); bombModel.SetActive(false); list.SetActive(false);
-        attackButton.onClick.AddListener(() => { if (Aiming) Aiming = false; else list.SetActive(!list.activeSelf); }); for (int i = 0; i < picks.Length; i++) { int w = i; picks[i].onClick.AddListener(() => Choose(w)); } restartButton.onClick.AddListener(Restart); speedButton.onClick.AddListener(() => SetSpeed((gear + 1) % Speeds.Length));
+        attackButton.onClick.AddListener(() => { if (Aiming) Aiming = false; else if (weather.activeSelf) weather.SetActive(false); else list.SetActive(!list.activeSelf); }); for (int i = 0; i < picks.Length; i++) { int w = i; picks[i].onClick.AddListener(() => Choose(w)); } restartButton.onClick.AddListener(Restart); speedButton.onClick.AddListener(() => SetSpeed((gear + 1) % Speeds.Length));
     }
     static void Click() { Sounds.Play("Tap", .5f); }
     void ShowSound() { soundButton.image.sprite = soundPictures[Sounds.Off ? 1 : 0]; }
@@ -38,9 +38,14 @@ public class Game : MonoBehaviour
     /// Fast forward: 0 is normal, 3 is ten times.
     public void SetSpeed(int g) { gear = g; Time.timeScale = Speeds[g]; speedButton.image.sprite = speedPictures[g]; }
 
+    /// Storm, typhoon, rogue wave, tsunami.
+    void Sky(int w) { weather.SetActive(false); if (Harbour.Busy) return; if (ship.Held) { Stay(); return; } if (!others[w - Mine].Launch(Vector3.zero, true, CameraSide)) Notice.Say("Wait until this one is over", 3); }
+    void Stay() { Notice.Say("Not now. The tsunami has her. Tap Restart to begin again", 4); }
+
     void Choose(int w)
     {
-        if (w == Storm || w == Boiler || w == Split) { list.SetActive(false); others[w - Mine].Launch(Vector3.zero, true, CameraSide); return; }       // nothing to aim
+        if (w == Storm) { list.SetActive(false); weather.SetActive(true); return; } if (ship.Held) { list.SetActive(false); Stay(); return; }
+        if (w == Boiler || w == Split) { list.SetActive(false); others[w - Mine].Launch(Vector3.zero, true, CameraSide); return; }       // nothing to aim
         if (Walker.On) { list.SetActive(false); weapon = w; Aiming = false; AimForYou(); return; }
         weapon = w; Aiming = true; miss = 0; list.SetActive(false); hint.sprite = hintPictures[w];
     }
@@ -58,7 +63,7 @@ public class Game : MonoBehaviour
     {
         if (Harbour.Busy) return;
         Ray ray = Camera.main.ScreenPointToRay(screen); Vector3 spot; bool ok = false;
-        if (!Aiming) { if (list.activeSelf) list.SetActive(false); else if (ship.Power > .04f && Time.unscaledTime > horn && Pick(ray, out spot)) { horn = Time.unscaledTime + 5; Sounds.Play("Horn", ship.transform.position, 1.7f); effects.Whistle(ship.World(Vessel.Whistle)); } return; }       // tap her: she blows her whistle
+        if (!Aiming) { if (list.activeSelf || weather.activeSelf) { list.SetActive(false); weather.SetActive(false); } else if (ship.Power > .04f && Time.unscaledTime > horn && Pick(ray, out spot)) { horn = Time.unscaledTime + 5; Sounds.Play("Horn", ship.transform.position, 1.7f); effects.Whistle(ship.World(Vessel.Whistle)); } return; }       // tap her: she blows her whistle
         if (Pick(ray, out spot)) ok = weapon == Bomb ? DropBomb(spot) : weapon == Torpedo ? Fire(spot) : others[weapon - Mine].Launch(spot, true, OpenSide);
         else if ((weapon == Mine || weapon == Iceberg) && Water(ray, out spot) && !Port.Solid(ship.Flat(spot.x, spot.z))) ok = others[weapon - Mine].Launch(spot, false, spot.x >= 0 ? 1 : -1);
         if (ok) Aiming = false; else miss = .5f;
@@ -138,7 +143,7 @@ public class Game : MonoBehaviour
     {
         if (walker) walker.Stop(); foreach (var s in shots) { s.live = false; s.wake = 0; s.t.gameObject.SetActive(false); }
         foreach (var b in bombs) { b.live = false; b.t.gameObject.SetActive(false); }
-        wait = 0; Aiming = false; list.SetActive(false); SetSpeed(0); effects.Clear(); foreach (var a in others) a.Clear(); OrbitCamera.Surface(); ship.ResetShip(); helm.Clear(); crowd.Clear(); crowd.rescue.Clear(); Sounds.Hush(); OrbitCamera.shake = 0;
+        wait = 0; Aiming = false; list.SetActive(false); weather.SetActive(false); SetSpeed(0); effects.Clear(); foreach (var a in others) a.Clear(); OrbitCamera.Surface(); ship.ResetShip(); helm.Clear(); crowd.Clear(); crowd.rescue.Clear(); Sounds.Hush(); OrbitCamera.shake = 0;
     }
 
     void Update()
@@ -166,7 +171,7 @@ public class Game : MonoBehaviour
             wake[i] = new Vector4(s.start.x, s.start.y, s.head.x, s.head.y); power[i] = new Vector4(s.wake, 0, 0, 0);
         }
         Shader.SetGlobalVectorArray(Wake, wake); Shader.SetGlobalVectorArray(Power, power);
-        bool can = ship.flood.y > -.8f * Vessel.Height; attackButton.interactable = can; if (!can) { Aiming = false; list.SetActive(false); } else OrbitCamera.Dive = false;
+        bool can = ship.flood.y > -.8f * Vessel.Height; attackButton.interactable = can; if (!can) { Aiming = false; list.SetActive(false); weather.SetActive(false); } else OrbitCamera.Dive = false;
         if (attackButton.gameObject.activeSelf != (can && !Harbour.Busy)) attackButton.gameObject.SetActive(can && !Harbour.Busy); if (diveButton.gameObject.activeSelf != (!can && !Harbour.Busy)) diveButton.gameObject.SetActive(!can && !Harbour.Busy); diveButton.image.sprite = divePictures[OrbitCamera.Dive ? 1 : 0];
     }
 

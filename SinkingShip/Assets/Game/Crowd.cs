@@ -116,6 +116,8 @@ public class Crowd : MonoBehaviour
         plan.Band(z, 4.5f); foreach (var p in all) { if (p.now >= Do.Board && p.now != Do.Slide || p.now == Do.Inside) continue; float d = p.at.z - z; if (Mathf.Abs(d) < 4.5f) { Overboard(p, new Vector3(Random.Range(-1f, 1f), Random.Range(1f, 4f), 0)); continue; } if (Mathf.Abs(d) > 45) continue; int c = p.cell; for (int i = 0; i < 24; i++) { c = DeckPlan.At(p.at.x + Random.Range(-3f, 3f), p.at.z + Mathf.Sign(d) * Random.Range(6f, 20f)); if (plan.Free(c) && plan.area[c] == plan.area[p.cell]) break; c = p.cell; } p.goal = c; p.now = Do.Run; p.wait = 0; }
         if (alarm < 0) alarm = 0; Lead();
     }
+    /// A giant wave runs over her deck and takes people with it. away: over which side they go.
+    public void Sweep(float away, float share) { foreach (var p in all) if ((p.now < Do.Board && p.now != Do.Inside || p.now == Do.Slide) && Random.value < share) Overboard(p, ship.FlatDir(away * Random.Range(7f, 16f), Random.Range(-3f, 3f)) + Vector3.up * Random.Range(2f, 6f)); if (alarm < 0) { alarm = 0; Lead(); } }
     void Overboard(Person p, Vector3 v) { p.at = ship.World(p.at); p.now = Do.Jump; p.v = v; p.yaw += ship.Heading; }
 
     public bool NearestSwimmer(Vector3 at, float reach, out Vector3 where)
@@ -156,7 +158,7 @@ public class Crowd : MonoBehaviour
         if (p.now == Do.Swim) { Swim(p, dt); return; }
 
         // on deck
-        Vector3 w = ship.World(p.at); float sea = Waves.Height(w.x, w.z);
+        Vector3 w = ship.World(p.at); float sea = w.y - ship.Above(p.at, w);
         if (w.y < sea - .7f) { p.at = w; p.now = Do.Swim; p.yaw += ship.Heading; p.wait = 0; p.belt = 1; return; }
         float tip = ship.flood.Tip(p.at.z);
         if (Mathf.Abs(tip) > 23 && p.now != Do.Slide && Random.value < dt * (Mathf.Abs(tip) - 20) * .06f) { p.now = Do.Slide; p.speed = 0; }
@@ -193,7 +195,7 @@ public class Crowd : MonoBehaviour
         if (next != here && (!plan.Free(next) || plan.area[next] != plan.area[here])) { p.goal = here; p.wait = 0; if (!plan.Free(here)) { p.cell = plan.cells[Random.Range(0, plan.cells.Count)]; Put(p); } else { int c = Other(p, 3); p.goal = c; } return; }
         p.at.x += d2.x; p.at.z += d2.y; p.cell = next; p.at.y = Mathf.MoveTowards(p.at.y, plan.high[next], dt * 3);
     }
-    bool Dry(Person p) { Vector3 w = ship.World(p.at); return w.y > Waves.Height(w.x, w.z); }
+    bool Dry(Person p) { Vector3 w = ship.World(p.at); return ship.Above(p.at, w) > 0; }
     int Other(Person p, float reach) { for (int i = 0; i < 12; i++) { int c = DeckPlan.At(p.at.x + Random.Range(-reach, reach) * .5f, p.at.z + Random.Range(-reach, reach)); if (plan.Free(c) && plan.area[c] == plan.area[p.cell]) return c; } return p.cell; }
 
     void Swim(Person p, float dt)

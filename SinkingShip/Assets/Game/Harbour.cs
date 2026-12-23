@@ -4,7 +4,7 @@ using UnityEngine.UI;
 
 /// The harbour strip at the bottom of the screen: all ships side by side at true size, and the Shipyard where you build your own.
 [DefaultExecutionOrder(60)]
-public class Harbour : MonoBehaviour
+public partial class Harbour : MonoBehaviour
 {
     public Font font, bold; public string[] ids; public Texture2D[] pictures; public Button open; public GameObject[] hide; public Material paint; public Crowd crowd; public OrbitCamera cam; public Sinking ship; public Waves sea;
     public static bool Busy { get; private set; }
@@ -35,7 +35,7 @@ public class Harbour : MonoBehaviour
     public bool Shown { get { return root; } } public bool Away { get { return away; } } public void Quiet() { Curtain(false); } public void NewShip() { Build(null); }
     void Wipe() { if (root) Destroy(root.gameObject); root = null; }
     bool lifted; float lift; void Lower() { if (lifted) cam.look.y += lift; lifted = false; }
-    public void Close() { Wipe(); Scrap(); if (away) Home(); Lower(); Curtain(false); }
+    public void Close() { Hang(); Wipe(); Scrap(); if (away) Home(); Lower(); Curtain(false); }
     void Frame(float water)
     {
         Wipe(); Curtain(true); root = Rect("Harbour", transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, Vector2.zero); strip = Rect("Strip", root, Vector2.zero, new Vector2(1, 0), Vector2.zero, Vector2.zero, new Vector2(0, High)); var sky = Rect("Sky", strip, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(-200, -80), new Vector2(400, 80)); Fill(sky, Haze, 0, true);
@@ -44,20 +44,20 @@ public class Harbour : MonoBehaviour
 
     // ---- choosing a ship
     ScrollRect scroll; RectTransform row; readonly Dictionary<string, Text> labels = new Dictionary<string, Text>(); readonly Dictionary<string, float> places = new Dictionary<string, float>(); RectTransform card;
-    static readonly string[] Groups = { "Orlando ships", "Liners", "Cargo", "Warships", "Yours" };
-    static int GroupOf(ShipPlan p) { return p.id.StartsWith("mine") ? 4 : p.id.StartsWith("orlando") ? 0 : p.kind == ShipPlan.Kind.Liner ? 1 : p.kind == ShipPlan.Kind.Warship ? 3 : 2; }
-    List<ShipPlan> InOrder() { var l = new List<ShipPlan>(); for (int g = 0; g < 5; g++) { foreach (var p in Ships.All) if (GroupOf(p) == g) l.Add(p); if (g == 4) l.AddRange(Ships.Mine); } if (war) l.RemoveAll(p => !War.Fits(p)); return l; }
+    static readonly string[] Groups = { "Orlando ships", "Liners", "Cargo", "Warships", "Yours", "Submarines" };
+    static int GroupOf(ShipPlan p) { return p.id == "submarine" ? 5 : p.id.StartsWith("mine") ? 4 : p.id.StartsWith("orlando") ? 0 : p.kind == ShipPlan.Kind.Liner ? 1 : p.kind == ShipPlan.Kind.Warship ? 3 : 2; }
+    List<ShipPlan> InOrder() { var l = new List<ShipPlan>(); for (int g = 0; g < 5; g++) { foreach (var p in Ships.All) if (GroupOf(p) == g) l.Add(p); if (g == 4) l.AddRange(Ships.Mine); } if (war) l.RemoveAll(p => !War.Fits(p)); if (duel) { l.Clear(); for (int i = 0; i < War.DuelShips.Length; i++) l.Add(War.DuelPlan(i)); } return l; }
 
-    bool war, trip; int allies; public void Show() { war = trip = false; Line_(); }
+    bool war, trip; int allies; public void Show() { war = trip = duel = false; Line_(); }
     /// Choose the ship for a Voyage.
-    public void ShowVoyage() { war = false; trip = true; Line_(); }
+    public void ShowVoyage() { war = duel = false; trip = true; Line_(); }
     /// Choose the ship you take to War, and how many allies sail with you.
-    public void ShowWar() { war = true; trip = false; allies = PlayerPrefs.GetInt("allies", 2); Line_(); }
+    public void ShowWar() { war = true; trip = duel = false; allies = PlayerPrefs.GetInt("allies", 2); Line_(); }
     void Line_()
     {
         Scrap(); if (away) Home(); if (!lifted) { lifted = true; lift = cam.distance * .10f; cam.look.y -= lift; } Frame(Sea); labels.Clear(); places.Clear(); chosen = null; card = null;
         var view = Rect("Ships", strip, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(0, 0), new Vector2(0, -66)); Fill(view, new Color(0, 0, 0, 0), 0, true); view.gameObject.AddComponent<RectMask2D>(); row = Rect("Row", view, Vector2.zero, new Vector2(0, 1), Vector2.zero, Vector2.zero, Vector2.zero); scroll = view.gameObject.AddComponent<ScrollRect>(); scroll.content = row; scroll.viewport = view; scroll.vertical = false; scroll.inertia = true; scroll.decelerationRate = .06f; scroll.scrollSensitivity = -40;
-        float x = 34; int last = -1; var starts = new float[5]; for (int i = 0; i < 5; i++) starts[i] = -1;
+        float x = 34; int last = -1; var starts = new float[Groups.Length]; for (int i = 0; i < starts.Length; i++) starts[i] = -1;
         foreach (var p in InOrder())
         {
             int g = GroupOf(p); if (g != last) { if (last >= 0) x += 40; starts[g] = x - 34; last = g; } var q = p; var t = Face(p); float w = p.length * 1.03f * Scale, wide = Mathf.Max(w, p.name.Length * 11 + 20); places[p.id] = x + wide * .5f;
@@ -65,8 +65,8 @@ public class Harbour : MonoBehaviour
             if (t) { var im = Left("Picture", b, (wide - w) * .5f, Sea - Portrait.Under * Scale, w, t.height / Portrait.Dots * Scale); var raw = im.gameObject.AddComponent<RawImage>(); raw.texture = t; raw.raycastTarget = false; var wash = Left("Wash", b, (wide - w) * .5f - 3, Sea - Portrait.Under * Scale - 1, w + 6, Portrait.Under * Scale + 1); Fill(wash, new Color32(27, 71, 84, 150)); }
             var name = Say(b, p.name, 20, Foam, TextAnchor.LowerCenter, true); name.rectTransform.offsetMin = new Vector2(0, 46); labels[p.id] = name; var len = Say(b, Mathf.RoundToInt(p.length) + " m", 16, new Color32(190, 214, 220, 255), TextAnchor.LowerCenter); len.rectTransform.offsetMin = new Vector2(0, 23); x += wide + 34;
         }
-        row.sizeDelta = new Vector2(x, 0); float tx = 26; for (int i = 0; i < 5; i++) { if (starts[i] < 0) continue; float at = starts[i]; float w = Groups[i].Length * 10 + 30; Press(Left(Groups[i], strip, tx, High - 56, w, 44), Groups[i], new Color(1, 1, 1, .38f), Ink, () => Slide(at), 17); tx += w + 8; }
-        Press(Right("Close", strip, 26, High - 56, 44, 44), null, new Color(1, 1, 1, .38f), Ink, Close); Cross(strip.Find("Close")); if (!war && !trip) Press(Right("Build", strip, 80, High - 56, 158, 44), "Build a ship", Ink, Foam, () => Build(null), 18); var first = Ships.Now; if (trip) { string id = PlayerPrefs.GetString("voyage ship", first.id); first = InOrder().Find(p => p.id == id) ?? first; } if (war) { string id = PlayerPrefs.GetString("warship", "orlandowar"); var l = InOrder(); first = l.Find(p => p.id == id) ?? l[0]; } Choose(first, true);
+        row.sizeDelta = new Vector2(x, 0); float tx = 26; for (int i = 0; i < starts.Length; i++) { if (starts[i] < 0) continue; float at = starts[i]; float w = Groups[i].Length * 10 + 30; Press(Left(Groups[i], strip, tx, High - 56, w, 44), Groups[i], new Color(1, 1, 1, .38f), Ink, () => Slide(at), 17); tx += w + 8; }
+        Press(Right("Close", strip, 26, High - 56, 44, 44), null, new Color(1, 1, 1, .38f), Ink, Close); Cross(strip.Find("Close")); if (!war && !trip && !duel) Press(Right("Build", strip, 80, High - 56, 158, 44), "Build a ship", Ink, Foam, () => Build(null), 18); var first = Ships.Now; if (duel) first = War.DuelPlan(Mathf.Clamp(PlayerPrefs.GetInt("duel ship", 0), 0, War.DuelShips.Length - 1)); if (trip) { string id = PlayerPrefs.GetString("voyage ship", first.id); first = InOrder().Find(p => p.id == id) ?? first; } if (war) { string id = PlayerPrefs.GetString("warship", "orlandowar"); var l = InOrder(); first = l.Find(p => p.id == id) ?? l[0]; } Choose(first, true);
     }
     void Cross(Transform b) { for (int i = -1; i <= 1; i += 2) { var r = Rect("Line", b, Vector2.one * .5f, Vector2.one * .5f, Vector2.one * .5f, Vector2.zero, new Vector2(22, 3)); r.localEulerAngles = new Vector3(0, 0, i * 45); Fill(r, Ink); } }
     float goal = -1; void Slide(float x) { goal = x; scroll.velocity = Vector2.zero; }
@@ -74,7 +74,7 @@ public class Harbour : MonoBehaviour
     void Choose(ShipPlan p, bool jump = false)
     {
         chosen = p; foreach (var l in labels) l.Value.color = l.Key == p.id ? (Color)Flag : (Color)Foam; if (!places.ContainsKey(p.id)) return; if (jump) { Canvas.ForceUpdateCanvases(); float w = ((RectTransform)row.parent).rect.width, most = Mathf.Max(0, row.sizeDelta.x - w); row.anchoredPosition = new Vector2(-Mathf.Clamp(places[p.id] - w * .5f, 0, most), 0); }
-        if (card) Destroy(card.gameObject); if (war) { WarCard(p); return; } if (trip) { TripCard(p); return; } bool mine = p.id.StartsWith("mine"), now = p.id == Ships.Now.id; card = Rect("Card", root, new Vector2(.5f, 0), new Vector2(.5f, 0), new Vector2(.5f, 0), new Vector2(0, High + 14), new Vector2(mine ? 860 : 780, 82)); Fill(card, new Color32(18, 48, 59, 235), 18, true);
+        if (card) Destroy(card.gameObject); if (duel) { DuelCard(p); return; } if (war) { WarCard(p); return; } if (trip) { TripCard(p); return; } bool mine = p.id.StartsWith("mine"), now = p.id == Ships.Now.id; card = Rect("Card", root, new Vector2(.5f, 0), new Vector2(.5f, 0), new Vector2(.5f, 0), new Vector2(0, High + 14), new Vector2(mine ? 860 : 780, 82)); Fill(card, new Color32(18, 48, 59, 235), 18, true);
         var a = Say(card, p.name, 25, Foam, TextAnchor.UpperLeft, true); a.rectTransform.offsetMin = new Vector2(24, 0); a.rectTransform.offsetMax = new Vector2(0, -14); var b = Say(card, p.about, 17, new Color32(200, 220, 226, 255), TextAnchor.LowerLeft); b.rectTransform.offsetMin = new Vector2(24, 15);
         Press(Right("Sail", card, 14, 14, 130, 54), now && !MainMenu.Open ? "Sail again" : "Sail her", Flag, Ink, () => { PlayerPrefs.Save(); Fleet.Sail(p); }, 20);
         if (mine) { Press(Right("Change", card, 152, 14, 104, 54), "Change", new Color(1, 1, 1, .16f), Foam, () => Build(p), 18); bool sure = false; Button z = null; z = Press(Right("Scrap", card, 264, 14, 116, 54), "Scrap", new Color(1, 1, 1, .16f), Foam, () => { if (!sure) { sure = true; z.GetComponentInChildren<Text>().text = "Sure?"; z.targetGraphic.color = new Color32(186, 52, 36, 255); return; } Ships.Remove(p); Show(); }, 18); }
@@ -87,11 +87,12 @@ public class Harbour : MonoBehaviour
     void WarCard(ShipPlan p)
     {
         card = Rect("Card", root, new Vector2(.5f, 0), new Vector2(.5f, 0), new Vector2(.5f, 0), new Vector2(0, High + 14), new Vector2(780, 148)); Fill(card, new Color32(18, 48, 59, 235), 18, true); var a = Say(card, p.name, 25, Foam, TextAnchor.UpperLeft, true); a.rectTransform.offsetMin = new Vector2(24, 0); a.rectTransform.offsetMax = new Vector2(0, -14); var b = Say(card, p.about, 17, new Color32(200, 220, 226, 255), TextAnchor.UpperLeft); b.rectTransform.offsetMin = new Vector2(24, 0); b.rectTransform.offsetMax = new Vector2(0, -46);
+        if (Raid.Best > 0) { var c = Say(card, "Best wave " + Raid.Best, 19, Foam, TextAnchor.UpperRight, true); c.rectTransform.offsetMin = Vector2.zero; c.rectTransform.offsetMax = new Vector2(-24, -18); }
         body = Rect("Allies", card, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(24, 10), Vector2.zero); Slide("Allies", 0, 0, 0, 8, allies, f => Mathf.RoundToInt(f).ToString(), f => allies = Mathf.RoundToInt(f), () => { }, 370, Foam); Press(Right("Start", card, 14, 14, 158, 58), "Start the war", Flag, Ink, () => War.Begin(p, allies), 20);
     }
     Texture2D Face(ShipPlan p)
     {
-        Texture2D t; if (faces.TryGetValue(p.id, out t) && t) return t; if (p.titanic) return null; try { var m = new ShipMaker(p); var g = m.Build(paint, crowd.boatCranes, crowd.boatPaint, crowd.boatHull); g.transform.position = new Vector3(4000, 0, -3000); float high = m.top + 12; foreach (var q in m.mastTop) high = Mathf.Max(high, q.y + 2); foreach (var f in m.funnelAt) high = Mathf.Max(high, f.y + m.pipeHigh + 2); t = Portrait.Take(g.transform, p.length, high); Toss(g); faces[p.id] = t; own.Add(t); return t; } catch (System.Exception e) { Debug.LogWarning("No picture of " + p.name + ": " + e.Message); return null; }
+        Texture2D t; if (faces.TryGetValue(p.id, out t) && t) return t; if (p.titanic) return null; if (p.id == "submarine") { t = SubFace(p); faces[p.id] = t; own.Add(t); return t; } try { var m = new ShipMaker(p); var g = m.Build(paint, crowd.boatCranes, crowd.boatPaint, crowd.boatHull); g.transform.position = new Vector3(4000, 0, -3000); float high = m.top + 12; foreach (var q in m.mastTop) high = Mathf.Max(high, q.y + 2); foreach (var f in m.funnelAt) high = Mathf.Max(high, f.y + m.pipeHigh + 2); t = Portrait.Take(g.transform, p.length, high); Toss(g); faces[p.id] = t; own.Add(t); return t; } catch (System.Exception e) { Debug.LogWarning("No picture of " + p.name + ": " + e.Message); return null; }
     }
     public Texture2D Fresh(ShipPlan p) { faces.Remove(p.id); return Face(p); }
     static void Toss(GameObject g) { var done = new HashSet<Mesh>(); foreach (var f in g.GetComponentsInChildren<MeshFilter>()) if (f.transform.parent == g.transform && !f.name.StartsWith("Lifeboat")) done.Add(f.sharedMesh); g.SetActive(false); Destroy(g); foreach (var m in done) Destroy(m); }
@@ -156,7 +157,7 @@ public class Harbour : MonoBehaviour
 
     void Update()
     {
-        float dt = Time.unscaledDeltaTime; if (goal >= 0 && scroll) { float w = ((RectTransform)row.parent).rect.width, to = -Mathf.Clamp(goal, 0, Mathf.Max(0, row.sizeDelta.x - w)), x = Mathf.Lerp(row.anchoredPosition.x, to, 1 - Mathf.Exp(-dt * 10)); row.anchoredPosition = new Vector2(x, 0); if (Mathf.Abs(x - to) < 1) goal = -1; }
+        DuelWait(); float dt = Time.unscaledDeltaTime; if (goal >= 0 && scroll) { float w = ((RectTransform)row.parent).rect.width, to = -Mathf.Clamp(goal, 0, Mathf.Max(0, row.sizeDelta.x - w)), x = Mathf.Lerp(row.anchoredPosition.x, to, 1 - Mathf.Exp(-dt * 10)); row.anchoredPosition = new Vector2(x, 0); if (Mathf.Abs(x - to) < 1) goal = -1; }
         if (!model) return; wait -= dt; if (stale && wait < 0) Launch(); float h = plan.length * .3f; var p = model.transform.position; float a = Waves.Height(p.x, p.z + h), b = Waves.Height(p.x, p.z - h), k = 1 - Mathf.Exp(-dt * .8f), calm = Mathf.Clamp01(140 / plan.length); p.y = Mathf.Lerp(p.y, (a + b) * .3f * calm, k); model.transform.position = p; model.transform.rotation = Quaternion.Slerp(model.transform.rotation, Quaternion.Euler(Mathf.Atan2(b - a, h * 2) * Mathf.Rad2Deg * calm, 0, Mathf.Sin(Time.time * .5f) * .7f * calm), k);
     }
 }

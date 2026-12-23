@@ -22,12 +22,14 @@ Shader "Sinking Ship/Ocean"
             #pragma target 3.0
             #pragma vertex vert
             #pragma fragment frag
-            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
+            #pragma multi_compile _MAIN_LIGHT_SHADOWS_CASCADE      // always on: without it a second set of shaders is made in the middle of the game when nothing in view has a shadow (stop of 1 to 3 s)
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
             #include "Storm.hlsl"
+            #include "Roll.hlsl"
+            float4 _Eye;
             TEXTURE2D(_Ripples); SAMPLER(sampler_Ripples);
             TEXTURE2D(_FoamTex); SAMPLER(sampler_FoamTex);
             TEXTURECUBE(_Sky); SAMPLER(sampler_Sky);
@@ -35,7 +37,7 @@ Shader "Sinking Ship/Ocean"
                 float4 _Sky_HDR; half4 _Deep, _Glow; float _SkyLight, _Ripple, _Haze;
             CBUFFER_END
             float4 _WaveA[8]; float4 _WaveB[8]; float _WaveTime;
-            float4x4 _ShipFromWorld, _SternFromWorld; float4 _Break; float4 _Wake[3]; float4 _WakePower[3]; float4 _Boil[8]; float4 _ShipPlace; float _ShipWash, _ShipBend; float4 _ShipShape;   // half length, half width, foam on/off
+            float4x4 _ShipFromWorld, _SternFromWorld; float4 _Break; float4 _Wake[3]; float4 _WakePower[3]; float4 _Boil[8]; float4 _ShipPlace; float _ShipWash, _ShipBend; float4 _DryDock; float4 _ShipShape;   // half length, half width, foam on/off
 
             struct V { float4 pos : SV_POSITION; float3 world : TEXCOORD0; float2 rest : TEXCOORD1; };
 
@@ -52,7 +54,7 @@ Shader "Sinking Ship/Ocean"
                     float t = Fade(_WaveA[i].z, dist);
                     d.xz += _WaveA[i].xy * (_WaveB[i].y * c * t); d.y += _WaveB[i].x * s * t;
                 }
-                o.world = p + d; o.pos = TransformWorldToHClip(o.world); return o;
+                d += RollAt(p.xz); o.world = p + d; o.pos = TransformWorldToHClip(o.world); return o;
             }
 
             float3 Sky(float3 dir, float blur)
@@ -60,7 +62,9 @@ Shader "Sinking Ship/Ocean"
                 #if defined(SHADER_API_GLES3)
                 blur = max(0, blur - 1);      // the web version has a sky picture of half the size
                 #endif
-                return lerp(DecodeHDREnvironment(SAMPLE_TEXTURECUBE_LOD(_Sky, sampler_Sky, dir, blur), _Sky_HDR) * _SkyLight, StormSky(dir), _Storm);
+                float3 fine = DecodeHDREnvironment(SAMPLE_TEXTURECUBE_LOD(_Sky, sampler_Sky, dir, blur), _Sky_HDR) * _SkyLight, c = lerp(fine, StormSky(dir), _Storm);
+                if (_Eye.x > .001) c = lerp(c, lerp(lerp(float3(.30, .34, .37), float3(.52, .58, .62), saturate(dir.y * 3)), c, smoothstep(.10, .45, dir.y)), _Eye.x);      // the wall of cloud round the eye
+                return c;
             }
 
             // white water along her side; cut is where a broken half ends
@@ -72,7 +76,7 @@ Shader "Sinking Ship/Ocean"
             }
 
             half4 frag(V i) : SV_Target
-            {
+            { if (i.world.x > _DryDock.x && i.world.x < _DryDock.y && i.world.z > _DryDock.z && i.world.z < _DryDock.w) discard;      // no sea in the dry dock
                 float3 toCam = _WorldSpaceCameraPos - i.world; float dist = length(toCam); float3 view = toCam / dist;
                 // shape of the big waves
                 float2 slope = 0; float pinch = 0;
@@ -82,6 +86,7 @@ Shader "Sinking Ship/Ocean"
                     float t = Fade(k, dist * 0.6);
                     slope += _WaveA[n].xy * (k * _WaveB[n].x * c * t); pinch += k * _WaveB[n].y * s * t;
                 }
+                if (_Roll.w > .5) { float2 e = float2(.6, 0); float3 r0 = RollAt(i.rest), rx = RollAt(i.rest + e) - r0, rz = RollAt(i.rest + e.yx) - r0; rx.x += .6; rz.z += .6; float3 nn = cross(rz, rx); slope -= nn.xz / max(nn.y, .12); }
                 // small ripples, three layers moving different ways
                 float2 q = i.rest; float t = _WaveTime;
                 float2 r1 = UnpackNormal(SAMPLE_TEXTURE2D_BIAS(_Ripples, sampler_Ripples, q / 23.0 + t * float2(.021, .034), 1.0)).xy;
@@ -139,12 +144,26 @@ Shader "Sinking Ship/Ocean"
                 }
                 for (int w2 = 0; w2 < 8; w2++) if (_Boil[w2].w > 0)              // white water after a splash
                     foam = max(foam, _Boil[w2].w * smoothstep(1, .25, length(q - _Boil[w2].xy) / _Boil[w2].z + fm * .35) * (.3 + fs));
+                if (_Gale.z > .001)                                              // a typhoon: long white streaks along the wind, and torn crests
+                {
+                    float2 gq = float2(dot(q, float2(-_Gale.y, _Gale.x)), dot(q, _Gale.xy)); float st = SAMPLE_TEXTURE2D(_FoamTex, sampler_FoamTex, float2(gq.x / 26, gq.y / 210 - t * .03)).r, st2 = SAMPLE_TEXTURE2D(_FoamTex, sampler_FoamTex, float2(gq.x / 9 + .3, gq.y / 85 - t * .06)).r;
+                    foam = max(foam, _Gale.z * (smoothstep(.34, .72, st) * .55 * (.4 + st2) + smoothstep(.22, .62, pinch + fm * .3) * (.15 + fs * (.5 + fm))));
+                }
+                if (_Roll.w > .5)                                                // the giant wave: white top, streaks down its face, light through it
+                {
+                    float rs, rt, rg; RollShape(i.rest, rs, rt, rg); float rside = RollSide(rt);
+                    float run = SAMPLE_TEXTURE2D(_FoamTex, sampler_FoamTex, float2(rt / 23, rs / 74 + t * .05)).r, run2 = SAMPLE_TEXTURE2D(_FoamTex, sampler_FoamTex, float2(rt / 8, rs / 31 + t * .11)).r;
+                    float top = smoothstep(.66, .95, rg + (fm - .4) * .45) * (.55 + fs), face = rs > 0 ? smoothstep(.06, .8, rg) * smoothstep(.38, .72, run * .62 + run2 * .38) : smoothstep(.5, .9, rg) * run;
+                    float foot = _RollC.z > 1 ? exp(-pow(abs((rs - _RollB.y * 1.9) / (_RollB.y * .75)), 2)) * (.45 + fm + fs) : 0;
+                    foam = max(foam, rside * max(foot * (_RollC.z - 1), min(1, _RollC.z) * max(top, face * .8)));
+                    float tall = saturate(_RollB.x / 30); col += (_Glow.rgb * rg * rg * rside * up * 1.6 * (1 - mirror) + float3(.0, .035, .032) * rg * rside) * tall;
+                }
                 foam = saturate(foam) * saturate(1.3 - dist / 2200);
                 col = lerp(col, (up * .55 + sun.color * .30 * shade * saturate(sun.direction.y + .2)) * .85, foam);
 
                 // haze into the sky at the horizon
-                float3 hazeCol = Sky(normalize(float3(-view.x, 0.015, -view.z)), 3);
-                col = lerp(col, hazeCol, 1 - exp(-pow(dist / lerp(_Haze, 1300, _Storm), 2)));
+                float3 hazeCol = Sky(normalize(float3(-view.x, lerp(.015, .003, _Storm), -view.z)), 3);
+                col = lerp(col, hazeCol, 1 - exp(-pow(dist / lerp(_Haze, lerp(1300, 820, saturate(_Gale.z)), _Storm), 2)));
                 return half4(InMist(col, i.world), 1);
             }
             ENDHLSL
@@ -157,6 +176,7 @@ Shader "Sinking Ship/Ocean"
             #pragma vertex vert
             #pragma fragment frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "Roll.hlsl"
             float4 _WaveA[8]; float4 _WaveB[8]; float _WaveTime;
             float4 vert(float4 v : POSITION) : SV_POSITION
             {
@@ -167,7 +187,7 @@ Shader "Sinking Ship/Ocean"
                     float t = saturate(2.2 - dist * _WaveA[i].z * 0.012);
                     d.xz += _WaveA[i].xy * (_WaveB[i].y * c * t); d.y += _WaveB[i].x * s * t;
                 }
-                return TransformWorldToHClip(p + d);
+                return TransformWorldToHClip(p + d + RollAt(p.xz));
             }
             half4 frag() : SV_Target { return 0; }
             ENDHLSL

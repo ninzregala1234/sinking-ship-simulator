@@ -22,12 +22,9 @@ float Tri(float x) { return asin(clamp(sin(x), -1, 1)) * .6366; }
 float Edge(float a, float s) { return 1 + .13 * sin(3 * a + s) + .10 * sin(5 * a + s * 2.3) + .11 * Tri(8 * a + s * 3.1) + .08 * Tri(13 * a + s * 5.7); }
 
 float Hash(float3 p) { p = frac(p * .3183099 + float3(.71, .113, .419)); p *= 17; return frac(p.x * p.y * p.z * (p.x + p.y + p.z)); }
-float Lump(float3 x)
-{
-    float3 i = floor(x), f = frac(x); f = f * f * (3 - 2 * f);
-    return lerp(lerp(lerp(Hash(i), Hash(i + float3(1, 0, 0)), f.x), lerp(Hash(i + float3(0, 1, 0)), Hash(i + float3(1, 1, 0)), f.x), f.y),
-                lerp(lerp(Hash(i + float3(0, 0, 1)), Hash(i + float3(1, 0, 1)), f.x), lerp(Hash(i + float3(0, 1, 1)), Hash(i + float3(1, 1, 1)), f.x), f.y), f.z);
-}
+// Soft noise, 0 to 1. The numbers wait in a small 3D picture (Grain.cs): one look instead of eight long sums, much lighter for the graphics chip and quicker to get ready.
+Texture3D<float> _Lumps; SamplerState sampler_Lumps;
+float Lump(float3 x) { float3 i = floor(x), f = x - i; return _Lumps.SampleLevel(sampler_Lumps, (i + f * f * (3 - 2 * f) + .5) / 64, 0); }
 /// Uneven, -1 to 1: big stains with small ones in them.
 float Rough(float3 p) { p += 40; return (Lump(p) * .55 + Lump(p * 2.3 + 11) * .28 + Lump(p * 5.1 + 23) * .17) * 2 - 1; }
 

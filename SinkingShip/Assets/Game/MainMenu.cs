@@ -43,7 +43,7 @@ public class MainMenu : MonoBehaviour
     {
         words = Sheet("Main menu", harbour.transform); Vector2 top = new Vector2(0, 1), right = Vector2.one;
         var name = Say(Box("Title", words.transform, top, new Vector2(54, -34), new Vector2(500, 230)), "Sinking\nShip", 112, TextAnchor.UpperLeft, font); name.lineSpacing = .8f;
-        var modes = new (string, System.Action)[] { ("Story", Story.Go), ("Sandbox", harbour.Show), ("War", harbour.ShowWar), ("Voyage", harbour.ShowVoyage) };
+        var modes = new (string, System.Action)[] { ("Story", Story.Go), ("Sandbox", harbour.Show), ("War", harbour.ShowWar), ("Voyage", harbour.ShowVoyage), ("Two players", harbour.ShowDuel) };
         for (int i = 0; i < modes.Length; i++) Word(words.transform, modes[i].Item1, 46, Vector2.zero, new Vector2(58, 44 + (modes.Length - 1 - i) * 84), new Vector2(330, 84), TextAnchor.MiddleLeft, modes[i].Item2);
         Word(words.transform, "Credits", 25, right, new Vector2(-34, -22), new Vector2(108, 60), TextAnchor.MiddleCenter, () => credits = true);
         sound = Word(words.transform, "", 25, right, new Vector2(-148, -22), new Vector2(130, 60), TextAnchor.MiddleCenter, () => { Sounds.Off = !Sounds.Off; Hear(); }); Hear();

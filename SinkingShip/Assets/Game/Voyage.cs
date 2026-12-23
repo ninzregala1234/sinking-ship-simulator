@@ -19,6 +19,10 @@ public partial class Voyage : MonoBehaviour
 
     public Sinking ship; public Effects effects; public Game game; public Walker walker; public Harbour harbour; public OrbitCamera cam; public Helm helm; public MainMenu menu; public Storm storm; public Rescue rescue; public Crowd crowd; public Material paint;
     public GameObject mineModel; public Mesh[] bergs; public float[] wide; public Material ice;
+    public Typhoon typhoon; public Rogue rogue; bool big, giant; int wave; float inside;       // this trip: the storm is a typhoon, with a rogue wave in it; a tsunami when she leaves (1) or comes near (2) a port
+    void Fate() { bool s = Story.On; big = !s && Random.value < .45f; giant = !s && Random.value < .5f; wave = !s && Random.value < .12f ? Random.Range(1, 3) : 0; inside = 0; }
+    /// For the tests.
+    public void Tempt(bool typhoon_, bool rogue_, int tsunami) { big = typhoon_; giant = rogue_; wave = tsunami; inside = 0; }
     static readonly int[] Fast = { 1, 10, 100 }; int gear; public int Gear { get { return gear; } } public bool Danger { get; private set; } public string log = "";
     List<Vector3> way; float[] along; float done; bool left, lost; float grind; Vector3 Here { get { return ship.transform.position; } } public List<Vector3> Line { get { return way; } }
 
@@ -53,7 +57,7 @@ public partial class Voyage : MonoBehaviour
         Vector3 p = Here; int n = Isles.Nearest(p); float far = (Isles.All[n].port - p).magnitude; if (n != Port.Island && far > 1300 || n != Port.Island && far < 1300) crowd.Shift(n); if ((Isles.All[At].port - p).magnitude > 1100) left = true;
         if (!lost && ship.flood.Hit && ship.Power < .04f) { lost = true; Rush(0); log += "lost\n"; }
         if (Story.On) Tale(dt, real); if (!lost) { Look(p, n, far); if (Story.On) TaleLook(); if (gear > 0 && !CanRush) Rush(0); if (gear > 0) Steer(real); }
-        Ice(dt, p); Mines(p); Weather(p); Hunt(dt, p); Ground(dt, p); Vector3 l = Port.In(p); if (!lost && left && Mathf.Abs(l.x) < 460 && l.z < 780 && l.z > -230 && (!Story.On || n == Target)) StartCoroutine(Story.On ? Arrive(n) : Dock(n)); Paint(real);
+        Ice(dt, p); Mines(p); Weather(p); Hunt(dt, p); Ground(dt, p); Vector3 l = Port.In(p); if (!lost && left && !rogue.On && Mathf.Abs(l.x) < 460 && l.z < 780 && l.z > -230 && (!Story.On || n == Target)) StartCoroutine(Story.On ? Arrive(n) : Dock(n)); Paint(real);
     }
 
     // ---- what is near
@@ -62,7 +66,7 @@ public partial class Voyage : MonoBehaviour
     void Look(Vector3 p, int n, float far)
     {
         var c = Near_.Nothing; Vector3 f = ship.FlatDir(0, 1); var z = Isles.Zones; float edge = 380 / Isles.Step; words = null;
-        if (Reach(z[Isles.Ice], p, edge) || Block(p, 700)) { c = Near_.Ice; words = "Ice ahead. Steer between the bergs"; } else if (Reach(z[Isles.Mines], p, edge)) { c = Near_.Mines; words = "Mines! Go slow and steer round them"; } else if (Reach(z[Isles.Storm], p, 200 / Isles.Step)) { c = Near_.Storm; words = "Storm! Hold your course"; } else if (Reach(z[Isles.Subs], p, 200 / Isles.Step) || Incoming) { c = Near_.Subs; words = "Submarines! Watch for the white trails"; }
+        if (rogue.On) { c = Near_.Storm; words = Notice.Now; } else if (Reach(z[Isles.Ice], p, edge) || Block(p, 700)) { c = Near_.Ice; words = "Ice ahead. Steer between the bergs"; } else if (Reach(z[Isles.Mines], p, edge)) { c = Near_.Mines; words = "Mines! Go slow and steer round them"; } else if (Reach(z[Isles.Storm], p, 200 / Isles.Step)) { c = Near_.Storm; words = !big ? "Storm! Hold your course" : typhoon.InEye ? "The eye. The other side is coming" : "Typhoon! Keep the bow to the waves"; } else if (Reach(z[Isles.Subs], p, 200 / Isles.Step) || Incoming) { c = Near_.Subs; words = "Submarines! Watch for the white trails"; }
         else if (left && far < 1080) { c = Near_.Port; words = Isles.All[n].name + " ahead"; }
         else if (left || far > 500) for (float k = Vessel.Half + 60; k <= Vessel.Half + 420; k += 60) { Vector3 q = p + f * k; if (Isles.Height(q.x, q.z) > -Vessel.Keel - 4) { c = Near_.Land; words = "Shallow water ahead. Turn away"; break; } }
         Close = c; Danger = c != Near_.Nothing;
@@ -74,6 +78,7 @@ public partial class Voyage : MonoBehaviour
     Transform stuff;
     void Build()
     {
+        Fate();
         if (stuff) Destroy(stuff.gameObject); foreach (var b in ices) Bulk.all.Remove(b.bulk); ices.Clear(); horns.Clear(); stuff = new GameObject("Dangers").transform;
         if (Isles.Shown(Isles.Ice)) foreach (var w in Places(Isles.Zones[Isles.Ice], Story.On ? Story.M.bergs : 26, 330))
         {
@@ -117,7 +122,13 @@ public partial class Voyage : MonoBehaviour
         }
     }
     /// The lightning hits only the sea, but the wind turns her, first one way and then the other.
-    void Weather(Vector3 p) { if (Isles.In(Isles.Zones[Isles.Storm], p) >= 1 || ship.Moored) return; storm.Keep(); if (!lost && gear == 0) ship.Carry(p, ship.Heading + Mathf.Sin(Time.time * .13f) * .8f * Time.deltaTime); }
+    void Weather(Vector3 p)
+    {
+        if (wave > 0 && !lost && !ship.Moored && !rogue.On) { Vector3 l = Port.In(p); if (Mathf.Abs(l.x) < 900 && (wave == 1 ? !left && l.z > 430 && l.z < 1000 : left && l.z > 900 && l.z < 1250)) { wave = 0; log += "tsunami\n"; rogue.Come(Port.Landward, 22, 32, true, "Tsunami! Turn the bow or stern to it"); } }
+        float in_ = Isles.In(Isles.Zones[Isles.Storm], p); if (in_ >= 1 || ship.Moored) return; if (big) typhoon.Keep(in_ < .3f); else storm.Keep();
+        if (big && giant && !lost && (inside += Time.deltaTime) > 26 && !typhoon.InEye && rogue.Launch(Vector3.zero, true, 1)) { giant = false; log += "rogue wave\n"; }
+        if (!lost && gear == 0) ship.Carry(p, ship.Heading + Mathf.Sin(Time.time * .13f) * .8f * Time.deltaTime);
+    }
 
     // ---- submarines: they come up, send a torpedo to where she will be, and go under again
     class Torp { public Transform t; public Vector2 start, head, way; public float left, wake, speed; public bool live; } readonly Torp[] torps = new Torp[3]; readonly List<Foe> subs = new List<Foe>(); readonly Vector4[] line = new Vector4[3], power = new Vector4[3]; static readonly int Wake = Shader.PropertyToID("_Wake"), Power = Shader.PropertyToID("_WakePower");

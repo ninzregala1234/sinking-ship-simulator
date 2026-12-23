@@ -137,6 +137,8 @@ public class Effects : MonoBehaviour
             if (r < .5f) Puff(mist, p, Random.insideUnitSphere * 5 + Vector3.up * 3 + drift, Random.Range(2.5f, 6f), Random.Range(1f, 2.6f)); else if (r < .8f) Puff(water, p, outward * Random.Range(1f, 6f) + Vector3.up * Random.Range(3f, 11f) + drift, Random.Range(1.5f, 3.5f), Random.Range(.8f, 1.6f)); else Puff(sparks, p, Random.insideUnitSphere * 9 + Vector3.up * 5 + outward * 4 + drift, Random.Range(.18f, .4f), Random.Range(.4f, 1f));
         }
     }
+    /// One puff of flying water. fine: thin spray.
+    public void Foam(bool fine, Vector3 at, Vector3 v, float size, float life) { if (Random.value < Rich) Puff(fine ? mist : water, at, v, size, life); }
     public void Frost(Vector3 at, Vector3 drift) { for (int i = 0; i < 7 * Rich; i++) Puff(mist, at + Random.insideUnitSphere, Random.insideUnitSphere * 3 + drift, Random.Range(1.2f, 3f), Random.Range(.6f, 1.5f)); }
 
     /// Steel tearing steel.
@@ -168,11 +170,11 @@ public class Effects : MonoBehaviour
         var g = new GameObject("Rain"); g.transform.SetParent(transform, false); g.AddComponent<MeshFilter>().sharedMesh = m; var r = g.AddComponent<MeshRenderer>(); r.sharedMaterial = drops; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.enabled = false; return r;
     }
 
-    MeshRenderer rain; Vector3 fallen; static readonly int RainMove = Shader.PropertyToID("_RainMove"), RainWay = Shader.PropertyToID("_RainWay");
+    [System.NonSerialized] public Vector3 wind = new Vector3(13, -52, 6); MeshRenderer rain; Vector3 fallen; static readonly int RainMove = Shader.PropertyToID("_RainMove"), RainWay = Shader.PropertyToID("_RainWay");
     /// Rain all round the camera. level: 0 to 1.
-    public void Rain(float level, float dt)
+    public void Rain(float level, float dt)       // wind: Typhoon turns it
     {
-        rain.enabled = level > 0; if (level <= 0) return; Sounds.Level("Rain", level * .5f); Sounds.Level("Wind", level * .75f); Vector3 wind = new Vector3(13, -52, 6); fallen += wind * Mathf.Min(dt, .05f);
+        rain.enabled = level > 0; if (level <= 0) return; Sounds.Level("Rain", level * .5f); Sounds.Level("Wind", level * .75f); fallen += wind * Mathf.Min(dt, .05f);
         for (int i = 0; i < 3; i++) fallen[i] = Mathf.Repeat(fallen[i], 90);
         Vector3 way = wind.normalized; Shader.SetGlobalVector(RainMove, new Vector4(fallen.x, fallen.y, fallen.z, level)); Shader.SetGlobalVector(RainWay, way);
     }

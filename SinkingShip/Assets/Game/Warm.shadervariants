@@ -1,0 +1,109 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!200 &20000000
+ShaderVariantCollection:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Warm
+  m_Shaders:
+  - first: {fileID: 4800000, guid: b472ce1ed87a3d94184d606c106116a4, type: 3}
+    second:
+      variants:
+      - keywords: 
+        passType: 13
+  - first: {fileID: 4800000, guid: dda7aac02e2336f4e9857d7c944385ff, type: 3}
+    second:
+      variants:
+      - keywords: _MAIN_LIGHT_SHADOWS_CASCADE
+        passType: 13
+  - first: {fileID: 4800000, guid: d09017a68b0de1043b1686157fc81922, type: 3}
+    second:
+      variants:
+      - keywords: _MAIN_LIGHT_SHADOWS_CASCADE
+        passType: 13
+  - first: {fileID: 4800000, guid: a0719433e2dbc1b40950015f2c3d4bd7, type: 3}
+    second:
+      variants:
+      - keywords: 
+        passType: 13
+  - first: {fileID: 4800000, guid: e7df565ee9677154e9e1757f18a30ac3, type: 3}
+    second:
+      variants:
+      - keywords: 
+        passType: 8
+      - keywords: SHIP_DAMAGED
+        passType: 8
+      - keywords: SHIP_DAMAGED _MAIN_LIGHT_SHADOWS_CASCADE
+        passType: 13
+      - keywords: _MAIN_LIGHT_SHADOWS_CASCADE
+        passType: 13
+  - first: {fileID: 4800000, guid: cb41cade663e0014cb18e1563f4d4618, type: 3}
+    second:
+      variants:
+      - keywords: 
+        passType: 8
+      - keywords: SHIP_DAMAGED
+        passType: 8
+      - keywords: SHIP_DAMAGED _MAIN_LIGHT_SHADOWS_CASCADE
+        passType: 13
+      - keywords: _MAIN_LIGHT_SHADOWS_CASCADE
+        passType: 13
+  - first: {fileID: 4800000, guid: 56fd5040dbd6b8f4898b83334bc3962d, type: 3}
+    second:
+      variants:
+      - keywords: 
+        passType: 8
+      - keywords: _MAIN_LIGHT_SHADOWS_CASCADE
+        passType: 13
+  - first: {fileID: 4800000, guid: cd73f7afeea55af49852605092dcc458, type: 3}
+    second:
+      variants:
+      - keywords: 
+        passType: 13
+  - first: {fileID: 4800000, guid: 5231d2064b618bc44a87b650bb10a002, type: 3}
+    second:
+      variants:
+      - keywords: 
+        passType: 0
+  - first: {fileID: 4800000, guid: 72c4224d4f27b734990b96bb6b85243f, type: 3}
+    second:
+      variants:
+      - keywords: _MAIN_LIGHT_SHADOWS_CASCADE
+        passType: 13
+  - first: {fileID: 4800000, guid: acd5796510181974e8b5e67484065584, type: 3}
+    second:
+      variants:
+      - keywords: 
+        passType: 8
+      - keywords: _MAIN_LIGHT_SHADOWS_CASCADE
+        passType: 13
+  - first: {fileID: 4800000, guid: b3e7cd4ec3a78a141b3fb155b4d601c6, type: 3}
+    second:
+      variants:
+      - keywords: 
+        passType: 8
+      - keywords: SHIP_DAMAGED
+        passType: 8
+      - keywords: SHIP_DAMAGED _MAIN_LIGHT_SHADOWS_CASCADE
+        passType: 13
+      - keywords: _MAIN_LIGHT_SHADOWS_CASCADE
+        passType: 13
+  - first: {fileID: 4800000, guid: 8ad5ff847044f5846b303148f908f5f3, type: 3}
+    second:
+      variants:
+      - keywords: 
+        passType: 8
+      - keywords: _MAIN_LIGHT_SHADOWS_CASCADE
+        passType: 13
+  - first: {fileID: 4800000, guid: 1ddef7915b9884f4683a8c80e0b1a9da, type: 3}
+    second:
+      variants:
+      - keywords: 
+        passType: 13
+  - first: {fileID: 4800000, guid: 2fb33998550583241947067327a0a237, type: 3}
+    second:
+      variants:
+      - keywords: 
+        passType: 13

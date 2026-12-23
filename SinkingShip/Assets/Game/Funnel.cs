@@ -6,6 +6,7 @@ public class Funnel
     readonly Transform t, wires, ship, home; readonly Vector3 pos; readonly Quaternion rot; readonly Effects fx;
     public GameObject stump;                    // left behind when it is blown off
     int stage; float angle, spin; Vector3 axis, vel; Quaternion from; bool wet;
+    public System.Func<Vector3, float> dry;      // how high a place on it is above the sea she floats in; a wave that only runs over her does not count
     public bool Down { get { return stage > 0; } }
 
     public Funnel(Transform funnel, Transform wire, Transform shipRoot, Effects effects)
@@ -29,7 +30,7 @@ public class Funnel
         if (stage == 0)
         {
             Vector3 foot = t.position;
-            if (War.Under || foot.y > Waves.Height(foot.x, foot.z) + .5f) return;
+            if (War.Under || dry(foot) > .5f) return;
             stage = 1; wires.gameObject.SetActive(false); from = t.localRotation; spin = 6; Sounds.Play("Groan_2", foot, 1);
             // it falls the way the ship leans
             Vector3 up = ship.up, lean = new Vector3(up.x, 0, up.z) + Vector3.ProjectOnPlane(ship.forward, Vector3.up).normalized * .12f;
@@ -56,7 +57,7 @@ public class Funnel
                 }
                 t.localRotation = Quaternion.AngleAxis(angle, axis) * from; t.localPosition = pos + Vector3.up * 2.2f * Mathf.Sin(Mathf.Clamp01(angle / 79) * Mathf.PI / 2);
             }
-            Vector3 low = t.position; if (low.y < Waves.Height(low.x, low.z)) { stage = 2; wet = true; t.SetParent(null, true); vel = Vector3.down; fx.Splash(low, 1); }
+            Vector3 low = t.position; if (dry(low) < 0) { stage = 2; wet = true; t.SetParent(null, true); vel = Vector3.down; fx.Splash(low, 1); }
         }
         else if (stage == 2)
         {

@@ -40,6 +40,7 @@ Shader "Sinking Ship/Blaze"
                 float heat = saturate(_Hot * (1.05 - age * _Cool) * (.45 + t.r * .95) - (1 - t.a) * (.25 + age * .7));
                 half3 fire = lerp(half3(.9, .07, .01), half3(1, .36, .04), smoothstep(.1, .5, heat)); fire = lerp(fire, half3(1, .8, .42), smoothstep(.5, 1, heat));
                 col = lerp(col, fire * _Bright * (.12 + heat * heat), smoothstep(.02, .3, heat));
+                col = lerp(col, dot(col, half3(.25, .6, .15)) * half3(1.22, 1.40, 1.42), saturate(_GaleTone.w * _Flat * 1.6));      // spray in the grey light of a typhoon
                 float cut = age * _Shred, a = smoothstep(cut, cut + .75, t.r); a = a * a * (1.6 - .6 * a) * i.col.a;
                 if (_Under.x > .5) { a *= exp(-length(i.eye) * _Under.y * .8) * .75; col *= half3(.30, .50, .54); }
                 if (_Mist.x > 0) { float3 way = normalize(mul(transpose((float3x3)UNITY_MATRIX_V), i.eye)); col = lerp(col, MistColour(way), max(MistAt(way, length(i.eye)), MistBank(way)) * _Mist.x); }

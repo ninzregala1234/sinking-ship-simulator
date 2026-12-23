@@ -15,6 +15,7 @@ Shader "Sinking Ship/Ship paint"
         CBUFFER_END
         #define SHIP_HALF _Half
         #include "Damage.hlsl"
+        #include "Age.hlsl"
         struct A { float4 pos : POSITION; float3 n : NORMAL; half4 c : COLOR; float2 uv : TEXCOORD0; };
         float3 Place(float3 p) { p = TransformObjectToWorld(p); return _Solid > .5 ? p : Buckle(p); }
         // a line of half width w round every whole number, soft at its edge, fading out when it gets thinner than a dot
@@ -35,7 +36,7 @@ Shader "Sinking Ship/Ship paint"
             #pragma target 3.5
             #pragma vertex vert
             #pragma fragment frag
-            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
+            #pragma multi_compile _MAIN_LIGHT_SHADOWS_CASCADE      // always on: without it a second set of shaders is made in the middle of the game when nothing in view has a shadow (stop of 1 to 3 s)
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             #pragma multi_compile_fragment _ SHIP_DAMAGED
             struct V { float4 pos : SV_POSITION; float3 world : TEXCOORD0; float3 n : TEXCOORD1; float2 uv : TEXCOORD2; half4 c : COLOR; nointerpolation half kind : TEXCOORD3; };
@@ -85,6 +86,7 @@ Shader "Sinking Ship/Ship paint"
                     glow = half3(1, .16, .02) * heat * heat * heat * saturate(.6 + r2 * 1.4) * 1.1;
                 }
                 #endif
+                if (_Solid < .5) Aged(ShipPlace(i.world), mul((float3x3)SHIP_M, N), c, shine, N);
                 return half4(ShipLight(c, N, i.world, view, shine, 1) + glow + (_Solid < .5 ? MistLamps(lamp, i.world) : 0), 1);
             }
             ENDHLSL

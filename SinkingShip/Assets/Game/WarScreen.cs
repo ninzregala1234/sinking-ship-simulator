@@ -37,7 +37,7 @@ public partial class War
         list = Box("List", fight, corner, V(-390, 276), V(364, 252)); Card(list, Panel, 24, true); for (int i = 0; i < 6; i++) { int w = i; picks[i] = Round(Weapons[i], list, slate, icons[i], Weapons[i], i == Depth ? 12 : 14, mid, V((i % 3 - 1) * 114, 59 - i / 3 * 118), 108, out loads[i]); Press(picks[i], () => Pick(w)); } Open(false); Pick(0);
     }
     RectTransform names;
-    void Pick(int w) { weapon = w; bigIcon.sprite = icons[w]; bigName.text = Weapons[w]; bigName.fontSize = Weapons[w].Length > 8 ? 21 : 25; for (int i = 0; i < 6; i++) picks[i].sprite = i == w ? gold : slate; Open(false); }
+    void Pick(int w) { if (!Has(w)) return; weapon = w; bigIcon.sprite = icons[w]; bigName.text = Weapons[w]; bigName.fontSize = Weapons[w].Length > 8 ? 21 : 25; for (int i = 0; i < 6; i++) picks[i].sprite = i == w ? gold : slate; Open(false); }
     void Open(bool on) { list.gameObject.SetActive(on); }
     void Hold(bool on) { holding = on; pending = on ? 1.2f : 0; }
 
@@ -47,17 +47,17 @@ public partial class War
     void Hush() { danger = noted = 0; note.gameObject.SetActive(false); Open(false); }
 
     // ---- between the waves
-    /// 0 the fight, 2 pick an upgrade, 3 lost, 4 won.
+    /// 0 the fight, 2 pick an upgrade, 3 lost.
     void Show(int what)
     {
         if (page) Destroy(page.gameObject); page = null; Hush(); Hold(false); fight.gameObject.SetActive(what == 0); names.gameObject.SetActive(what == 0); helm.gameObject.SetActive(what == 0); if (what == 0) return;
-        page = Sheet("Page", root); Vector2 top = V(.5f, 1), low = V(.5f, 0); Say(page, what == 2 ? "Wave " + (Wave + 1) + " won" : what == 3 ? "Your ship is lost" : "You won the war", 52, top, V(0, -112)); Say(page, what == 2 ? "Pick one upgrade for your ship" : what == 3 ? "Wave " + (Wave + 1) + " of 6" : "All six waves beaten. Bulllen is gone.", 23, top, V(0, -162));
-        if (what > 2) { Big("Menu", V(140, 96), Panel, Color.white, () => { foreach (var g in harbour.hide) if (g && g.name == "Menu button") g.GetComponent<Button>().onClick.Invoke(); }); if (what == 3) Big("Try again", V(-140, 96), new Color(.86f, .58f, .13f), Color.white, Retry); else Big("Play again", V(-140, 96), new Color(.86f, .58f, .13f), Color.white, () => Begin(Ships.Now, Allies)); return; }
+        page = Sheet("Page", root); Vector2 top = V(.5f, 1), low = V(.5f, 0); Say(page, what == 3 ? "Your ship is lost" : Boss ? "Bulllen is beaten" : "Wave " + (Wave + 1) + " won", 52, top, V(0, -112)); Say(page, what == 2 ? "Pick one upgrade for your ship" : "You reached wave " + (Wave + 1) + (Record ? ", your new best" : Raid.Best > Wave + 1 ? ". Your best is wave " + Raid.Best : ""), 23, top, V(0, -162));
+        if (what > 2) { Big("Menu", V(140, 96), Panel, Color.white, () => { foreach (var g in harbour.hide) if (g && g.name == "Menu button") g.GetComponent<Button>().onClick.Invoke(); }); Big("Try again", V(-140, 96), new Color(.86f, .58f, .13f), Color.white, Retry); return; }
         var icon = new[] { 6, 0, 2, 1, 7, 3, 4, 8 }; for (int i = 0; i < 3; i++)
         {
             int k = i, u = offer[i]; var r = Box("Card " + (i + 1), page, low, V((i - 1) * 290, 226), V(270, 250)); Press(Card(r, Panel, 22, true), () => Take(k)); Vector2 m = V(.5f, .5f); Pic(Box("Ring", r, m, V(0, 55), V(108, 108)), i == 0 ? gold : slate, Color.white); Pic(Box("Icon", r, m, V(0, 55), V(72, 72)), icons[icon[u]], Color.white); Say(r, Names[u], 23, m, V(0, -34), false); Say(r, Tell(u), 17, m, V(0, -67), false).color = Honey;
         }
-        string s = "Next: " + Coming[Wave + 1] + (Levels[Wave + 1] > Levels[Wave] ? ". Enemies reach level " + Levels[Wave + 1] : ""); var next = Box("Next", page, low, V(0, 58), V(100, 46)); Card(next, Panel, 23); next.sizeDelta = V(Say(next, s, 18, V(.5f, .5f), Vector2.zero, false).preferredWidth + 52, 46);
+        string s = "Next: " + Raid.Tell(Wave + 2) + (Raid.Level(Wave + 2) > Level ? ". Enemies reach level " + Raid.Level(Wave + 2) : Raid.Might(Wave + 2) > Might ? ". Enemies get stronger" : ""); var next = Box("Next", page, low, V(0, 58), V(100, 46)); Card(next, Panel, 23); next.sizeDelta = V(Say(next, s, 18, V(.5f, .5f), Vector2.zero, false).preferredWidth + 52, 46);
     }
     void Big(string s, Vector2 at, Color c, Color ink, System.Action go) { var r = Box(s, page, V(.5f, 0), at, V(250, 74)); Press(Card(r, c, 37, true), go); Say(r, s, 26, V(.5f, .5f), Vector2.zero, false).color = ink; }
 
@@ -70,13 +70,13 @@ public partial class War
     void Label(int n, Foe f, Camera c)
     {
         var g = n < tags.Count ? tags[n] : Fresh(); bool known = !f.Hidden || f.seen > 0; Vector3 s = c.WorldToScreenPoint(f.Plane ? f.t.position + Vector3.up * 24 : new Vector3(f.at.x, f.Hidden ? 4 : f.high * 1.02f + 6, f.at.z)); float w = Screen.width, h = Screen.height, k = h / 820f; bool ahead = s.z > 0, on = ahead && s.x > 20 * k && s.x < w - 20 * k && s.y > 0 && s.y < h; if (!g.r.gameObject.activeSelf) g.r.gameObject.SetActive(true); g.body.SetActive(on && known); g.arrow.enabled = !on && known && !f.Friend;
-        if (!known) return; if (on) { s.y = Mathf.Min(s.y, h - (Mathf.Abs(s.x - w * .5f) < 215 * k ? 228 : 48) * k); s.z = 0; g.r.position = s; g.bar.sizeDelta = V(Mathf.Max(5, (TagWide - 4) * f.hp / f.most), 5); int is_ = (int)f.kind * 10 + f.level; if (g.is_ != is_) { g.is_ = is_; g.name.text = f.Friend ? "" : f.name; g.bar.GetComponent<Image>().color = f.Friend ? new Color(.25f, .78f, .86f) : Hurting; for (int i = 0; i < 3; i++) { g.level[i].enabled = !f.Friend && i < f.level; g.level[i].rectTransform.anchoredPosition = V((i - (f.level - 1) * .5f) * 20, 34); } } g.name.color = f == Marked ? Honey : Color.white; return; }
+        if (!known) return; if (on) { s.y = Mathf.Min(s.y, h - (Mathf.Abs(s.x - w * .5f) < 215 * k ? 228 : 48) * k); s.z = 0; g.r.position = s; g.bar.sizeDelta = V(Mathf.Max(5, (TagWide - 4) * f.hp / f.most), 5); int is_ = (int)f.kind * 10 + f.level; if (g.is_ != is_ || g.name.text == "" && f.rival) { g.is_ = is_; g.name.text = f.Friend ? "" : f.name; g.bar.GetComponent<Image>().color = f.Friend ? new Color(.25f, .78f, .86f) : Hurting; for (int i = 0; i < 3; i++) { g.level[i].enabled = !f.Friend && !f.rival && i < f.level; g.level[i].rectTransform.anchoredPosition = V((i - (f.level - 1) * .5f) * 20, 34); } } g.name.color = f == Marked ? Honey : Color.white; return; }
         Vector2 m = V(w * .5f, h * .5f), d = (Vector2)s - m; if (!ahead) d = -d; if (d.sqrMagnitude < 1) d = Vector2.down; if (!ahead && d.y > -Mathf.Abs(d.x) * .3f) d.y = -Mathf.Abs(d.x) * .3f; float fit = Mathf.Min((w * .5f - 40 * k) / Mathf.Max(1, Mathf.Abs(d.x)), (h * .5f - 40 * k) / Mathf.Max(1, Mathf.Abs(d.y))); g.r.position = m + d * fit; g.arrow.rectTransform.localEulerAngles = new Vector3(0, 0, Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg - 90);
     }
     void Paint()
     {
-        float dt = Time.unscaledDeltaTime; if (Stage == 3 && stage > 5.5f && !page) Show(3); if (!fight.gameObject.activeSelf) return; flash -= dt; if (noted > 0 && (noted -= Time.deltaTime) <= 0) note.gameObject.SetActive(false);
-        wave.text = "Wave " + (Wave + 1) + " of 6"; shown = Mathf.MoveTowards(shown, hp / most, dt * .5f); bar.sizeDelta = V(Mathf.Max(7, 286 * shown), 7); bar.GetComponent<Image>().color = flash > 0 || hp < most * .25f ? Hurting : Cream; health.text = "Your ship " + Mathf.CeilToInt(hp).ToString("N0", Plain) + " / " + most.ToString("N0", Plain);
+        float dt = Time.unscaledDeltaTime; if (Stage == 3 && stage > 5.5f && !page && !Duel) Show(3); if (!fight.gameObject.activeSelf) return; flash -= dt; if (noted > 0 && (noted -= Time.deltaTime) <= 0) note.gameObject.SetActive(false);
+        wave.text = Duel ? "Against " + (rival.name == "Submarine" ? "a submarine" : rival.name) : "Wave " + (Wave + 1) + (Record ? ", new best" : Raid.Best > Wave + 1 ? ", best " + Raid.Best : ""); shown = Mathf.MoveTowards(shown, hp / most, dt * .5f); bar.sizeDelta = V(Mathf.Max(7, 286 * shown), 7); bar.GetComponent<Image>().color = flash > 0 || hp < most * .25f ? Hurting : Cream; health.text = "Your ship " + Mathf.CeilToInt(hp).ToString("N0", Plain) + " / " + most.ToString("N0", Plain);
         loading.fillAmount = Loading(weapon); diving.fillAmount = Diving; if (list.gameObject.activeSelf) for (int i = 0; i < 6; i++) loads[i].fillAmount = Loading(i); var c = Camera.main; int n = 0; if (Stage < 2) foreach (var f in all) if (!f.Dead) Label(n++, f, c); for (; n < tags.Count; n++) if (tags[n].r.gameObject.activeSelf) tags[n].r.gameObject.SetActive(false);
     }
     void Keys()

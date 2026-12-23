@@ -40,7 +40,7 @@ public class Lifeboat
         if (now == Do.Hanging)
         {
             if (!station.gameObject.activeInHierarchy) { if (Aboard > 0) { Float(ship); return; } now = Do.Lost; hull.gameObject.SetActive(false); return; }           // a blast smashes an empty boat, and knocks a boat with people in it loose into the sea
-            Read(); if (at.y + Keel + .5f < Waves.Height(at.x, at.z)) Float(ship); return;                                 // the sea lifts it off by itself
+            Read(); if (Waves.Wild ? ship.Above(station.localPosition, at) + Keel + .5f < 0 : at.y + Keel + .5f < Waves.Height(at.x, at.z)) Float(ship); return;                                 // the sea lifts it off by itself
         }
         if (now == Do.Lowering)
         {

@@ -4,15 +4,15 @@ using UnityEngine;
 /// Another ship, submarine or plane in War mode. It sails, turns its guns and shoots by itself. Enemies, and your allies too.
 public class Foe
 {
-    public enum Kind { Warship, FastBoat, Submarine, Bomber, Battleship, Mini, Bulllen, Ally }
-    public static readonly string[] Names = { "Warship", "Fast boat", "Submarine", "Bomber", "Battleship", "Mini Bulllen", "Bulllen", "Ally" };
+    public enum Kind { Warship, FastBoat, Submarine, Bomber, Battleship, Mini, Bulllen, Ally, Rival }
+    public static readonly string[] Names = { "Warship", "Fast boat", "Submarine", "Bomber", "Battleship", "Mini Bulllen", "Bulllen", "Ally", "Player" };       // rival: the other player (WarDuel.cs); its level is the number of its ship
     //                                       warship boat  sub   plane battle mini  boss   ally
-    static readonly float[] Points = { 3800, 1300, 2600, 1100, 11000, 7500, 42000, 4000 }, Fast = { 21, 40, 17, 88, 17, 27, 17, 24 }, Bend = { 8, 26, 8, 24, 5, 11, 3.2f, 13 }, Near = { 430, 210, 330, 0, 640, 430, 900, 330 }, Load = { 5.5f, 2.6f, 15, 1, 8, 8, 15, 4.5f };
+    static readonly float[] Points = { 3800, 1300, 2600, 1100, 11000, 7500, 42000, 4000, 1 }, Fast = { 21, 40, 17, 88, 17, 27, 17, 24, 1 }, Bend = { 8, 26, 8, 24, 5, 11, 3.2f, 13, 1 }, Near = { 430, 210, 330, 0, 640, 430, 900, 330, 1 }, Load = { 5.5f, 2.6f, 15, 1, 8, 8, 15, 4.5f, 1 };
 
     public Kind kind; public int level; public string name; public Transform t; public float hp, most, top, bend, near, load, half, high, size = 1; public Bulk.One bulk; public List<ShipMaker.Placed> guns = new List<ShipMaker.Placed>();
-    public Vector3 at; public float yaw, speed, side = 1, wait, charge, deep, up, heave, roll, spin, gone = -1, spray, seen, run; public bool under, dropped; public Foe prey; public int burning;       // gone: seconds since it was beaten. up: height of a plane
-    public bool Plane { get { return kind == Kind.Bomber; } } public bool Sub { get { return kind == Kind.Submarine; } } public bool Friend { get { return kind == Kind.Ally; } } public bool Dead { get { return gone >= 0; } } public bool Big { get { return kind == Kind.Bulllen; } }
-    public bool Hidden { get { return Sub && deep < -9; } }
+    public Vector3 at; public float yaw, speed, side = 1, wait, charge, deep, up, heave, roll, spin, gone = -1, spray, seen, run; public float nose; public bool under, dropped; public Foe prey; public int burning;       // gone: seconds since it was beaten. up: height of a plane
+    public bool Plane { get { return kind == Kind.Bomber; } } public bool Sub { get { return kind == Kind.Submarine || rival && level == War.Sub; } } public bool rival { get { return kind == Kind.Rival; } } public bool Friend { get { return kind == Kind.Ally; } } public bool Dead { get { return gone >= 0; } } public bool Big { get { return kind == Kind.Bulllen; } }
+    public bool Hidden { get { return rival ? under : Sub && deep < -9; } }
     public Vector3 Ahead { get { return Quaternion.Euler(0, yaw, 0) * Vector3.forward; } } public Vector3 Velocity { get { return Ahead * speed; } }
     /// Where to aim: the middle of what you can see of it.
     public Vector3 Heart { get { return Plane ? t.position : new Vector3(at.x, Sub ? deep + 4 : t.position.y + high * .3f, at.z); } }
@@ -29,6 +29,7 @@ public class Foe
     /// Darker paint, bigger guns and more of them at each level.
     static ShipPlan Plan(Kind kind, int level)
     {
+        if (kind == Kind.Rival) return War.Arm(War.DuelPlan(level));
         if (kind == Kind.Mini || kind == Kind.Bulllen)
         {
             bool boss = kind == Kind.Bulllen; var b = new ShipPlan { id = "bulllen", name = "Bulllen", kind = ShipPlan.Kind.Liner, style = 1, pipe = ShipPlan.Pipe.Modern, length = boss ? 400 : 170, funnels = boss ? 2 : 1, screws = boss ? 6 : 2, boats = boss ? 30 : 6 }; Yard.Shape(b);
@@ -42,13 +43,13 @@ public class Foe
     }
     static Mold Make(Kind kind, int level)
     {
-        int key = (int)kind * 10 + level; Mold m; if (molds.TryGetValue(key, out m) && m.body) return m; m = new Mold();
+        if (kind == Kind.Rival && level == War.Sub) { kind = Kind.Submarine; level = 1; } int key = (int)kind * 10 + level; Mold m; if (molds.TryGetValue(key, out m) && m.body) return m; m = new Mold();
         if (kind == Kind.Submarine) { m.body = ShipMaker.Submarine(level); m.half = 46; m.high = 14; m.wide = z => 4.6f; }
         else if (kind == Kind.Bomber) { m.body = ShipMaker.Bomber(level); m.half = 30; m.high = 10; m.wide = z => 38; }
         else
         {
             var p = Plan(kind, level); bool small = kind == Kind.FastBoat || kind == Kind.Ally; var s = new ShipMaker(p, !small); m.size = kind == Kind.FastBoat ? .62f : 1; m.body = s.Whole(); m.guns = s.guns; m.half = p.Half * m.size; float up = s.top; foreach (var f in s.funnelAt) up = Mathf.Max(up, f.y + s.pipeHigh); m.high = up * m.size; float half = p.Half, k = m.size; m.wide = z => s.Wide(Mathf.Clamp(z / k / half, -1, 1), .5f) * k;
-            if (p.evil) m.glow = Strips(s.hull.vertices, kind == Kind.Bulllen ? new[] { p.side + 9f, p.side + 23 } : new[] { p.side + 6f }, half * .5f); else if (level > 2 && kind != Kind.Ally) m.glow = Strips(s.hull.vertices, new[] { p.side + .6f }, half * .72f); s.Toss();
+            if (p.evil) m.glow = Strips(s.hull.vertices, kind == Kind.Bulllen ? new[] { p.side + 9f, p.side + 23 } : new[] { p.side + 6f }, half * .5f); else if (level > 2 && kind != Kind.Ally && kind != Kind.Rival) m.glow = Strips(s.hull.vertices, new[] { p.side + .6f }, half * .72f); s.Toss();
         }
         molds[key] = m; return m;
     }
@@ -62,6 +63,9 @@ public class Foe
         }
         return all.ToArray();
     }
+    /// Forget the shapes of enemies below this level. They do not come again.
+    public static void Thin(int level) { foreach (int key in new List<int>(molds.Keys)) { if (key / 10 == (int)Kind.Ally || key % 10 >= level) continue; var m = molds[key]; Object.Destroy(m.body); foreach (var g in m.guns) { Object.Destroy(g.body); if (g.tube) Object.Destroy(g.tube); } molds.Remove(key); } }
+    public static Mesh Shape(Kind kind, int level) { return Make(kind, level).body; }
     /// Build the shape now, so nothing stutters when it appears.
     public static void Prepare(Kind kind, int level) { Make(kind, level); }
 
@@ -103,9 +107,9 @@ public class Foe
     {
         if (Plane) { if (!Dead) { roll = Mathf.Lerp(roll, -spin * 1.6f, 1 - Mathf.Exp(-dt * 2)); t.SetPositionAndRotation(new Vector3(at.x, up, at.z), Quaternion.Euler(0, yaw, roll)); } return; }
         float a = Waves.Height(at.x + Ahead.x * half * .6f, at.z + Ahead.z * half * .6f), b = Waves.Height(at.x - Ahead.x * half * .6f, at.z - Ahead.z * half * .6f), calm = Mathf.Clamp01(90 / half), k = 1 - Mathf.Exp(-dt * 2); heave = Mathf.Lerp(heave, (a + b) * .4f * calm, k); roll = Mathf.Lerp(roll, spin * .5f + Mathf.Sin(Time.time * .8f + half) * 1.2f * calm, k); float tip = Mathf.Atan2(b - a, half * 1.2f) * Mathf.Rad2Deg * calm;
-        if (Sub) { float want = under ? -26 : -1.5f; float was = deep; deep = Mathf.MoveTowards(deep, want, dt * 5); tip += Mathf.Clamp((was - deep) / Mathf.Max(.001f, dt), -5, 5) * 1.4f; }
+        if (rival) tip += nose; else if (Sub) { float want = under ? -26 : -1.5f; float was = deep; deep = Mathf.MoveTowards(deep, want, dt * 5); tip += Mathf.Clamp((was - deep) / Mathf.Max(.001f, dt), -5, 5) * 1.4f; }
         float down = 0, over = 0; if (Dead) { float s = gone / (Big ? 30 : half < 60 ? 9 : 17); down = s * s * (high + half * .35f + 20); tip += side * 26 * Mathf.SmoothStep(0, 1, s * 1.2f); over = side * 24 * Mathf.SmoothStep(0, 1, s * 1.5f); }
-        t.SetPositionAndRotation(new Vector3(at.x, heave + (Sub ? deep : 0) - down, at.z), Quaternion.Euler(tip, yaw, roll + over));
+        t.SetPositionAndRotation(new Vector3(at.x, heave + (Sub || rival ? deep : 0) - down, at.z), Quaternion.Euler(tip, yaw, roll + over));
     }
     public bool Finished { get { return Dead && (Plane ? up < -10 : gone > (Big ? 32 : half < 60 ? 10 : 19)); } }
 }

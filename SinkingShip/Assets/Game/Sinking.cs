@@ -11,12 +11,12 @@ public partial class Sinking : MonoBehaviour
     readonly System.Collections.Generic.List<Hole> holes = new System.Collections.Generic.List<Hole>(); readonly Vector4[] pos = new Vector4[Most], dir = new Vector4[Most]; Transform[] boats; const int Most = 12;
     static readonly int Holes = Shader.PropertyToID("_TearPos"), Dirs = Shader.PropertyToID("_TearDir"), Place = Shader.PropertyToID("_ShipPlace"), Wash = Shader.PropertyToID("_ShipWash");
     public float cruise { get { return Vessel.Cruise; } }                    // metres a second, about 21 knots
-    public float rudder, order = 1;              // from the wheel (-1 left, 1 right) and the engine telegraph (1 full, 0 stop, below 0 back)
+    public static float Nimble = 1; public float rudder, order = 1;              // from the wheel (-1 left, 1 right) and the engine telegraph (1 full, 0 stop, below 0 back)
     float going, wash = 1, turn, curve, heading0;                       // speed now, strength of the wake, degrees a second, how curved the wake is
     /// What the engines still give: 1 is all of it, 0 is a dead ship.
     /// Tied up at the pier. Pull the lever and she sails. AtSea: tests start her far out.
     public bool Moored { get { return moored; } } bool moored = true; public static bool AtSea; public static readonly Vector3 FarOut = new Vector3(0, 0, 3000);
-    public float Power { get { return flood.Hit ? Mathf.Clamp01(.55f - flood.Average * 2.6f) : 1; } }
+    public float Power { get { return flood.Hit ? Mathf.Clamp01(.55f - flood.Average * 2.6f) : Mathf.Clamp01(1 - flood.Average * 1.5f); } }
     public float TurnRate { get { return turn; } }
     Vector3 Ahead { get { return Quaternion.Euler(0, ride.Heading, 0) * Vector3.forward; } }
     public Vector3 Velocity { get { return Ahead * going; } }
@@ -26,6 +26,22 @@ public partial class Sinking : MonoBehaviour
     public Vector3 Flat(float x, float z) { return Middle + FlatDir(x, z); }
     public Vector3 FlatDir(float x, float z) { return Quaternion.Euler(0, ride.Heading, 0) * new Vector3(x, 0, z); }
     public Vector3 ToFlat(Vector3 w) { w.y = 0; return Quaternion.Euler(0, -ride.Heading, 0) * (w - Middle); }
+    /// How high a place on her is above the sea. In a typhoon or a giant wave the sea she floats in counts, not the wave that runs over her; the same as long as she is not hit.
+    public float Above(Vector3 local, Vector3 w) { return Waves.Wild || !flood.Hit ? local.y - (flood.Depth(local.z) - Flood.Keel) : w.y - Waves.Height(w.x, w.z); }
+    float Above(Vector3 w) { return Above(transform.InverseTransformPoint(w), w); }
+    /// Tsunami: she is carried about and cannot sail or fill.
+    [System.NonSerialized] public bool Held; public ShipFloat Ride { get { return ride; } }
+    /// Lifted off her ropes.
+    public void Loose() { moored = false; order = 0; }
+    /// Windows smashed by the sea, high in her side. The water that comes in is not counted here.
+    public void Smashed(float z, float side) { int n = 0; foreach (var h in holes) if (h.kind == 2 && h.size < 3) n++; if (n > 3) return; float y = Mathf.Max(2, Vessel.Side - 2.6f); Cold(Open(new Vector3(side * ShipMap.Half(y, z), y, z), Mathf.Clamp(Vessel.Side * .27f, .8f, 2.7f), 2, side)); }
+    void Cold(Hole h) { if (h != null) h.heat = 0; ShowHoles(); }        // water breaks it, not fire
+    /// A giant wave hit her side. hard: 0 to 1.
+    public void Stove(float side, float hard, bool pipes)
+    {
+        for (int i = -1; i <= 1; i += 2) { float z = i * Vessel.Half * Random.Range(.26f, .42f), y = Mathf.Max(1, Vessel.Side - 4); Cold(Open(new Vector3(side * ShipMap.Half(y, z), y, z), Mathf.Clamp(Vessel.Side * .44f, 1.2f, 4.4f), 2, side)); flood.Blast(z, side * .7f, .75f * hard); Boats(new Vector3(side * Vessel.Beam, Vessel.Side + 3, z), 34 * Vessel.Size); }
+        if (pipes) for (int k = 0; k < 2; k++) if (Vessel.Pair(k) >= 0 && (k == 0 || hard > .85f)) funnels[Vessel.Pair(k)].Blow(-side);
+    }
     public void Knock(float roll, float dip) { ride.Kick(roll, dip); }
     /// How many holes she has. Burnt decks do not count.
     public int Wounds { get { int n = 0; foreach (var h in holes) if (h.kind != 5) n++; return n; } }
@@ -36,7 +52,7 @@ public partial class Sinking : MonoBehaviour
     void Awake()
     {
         ride = GetComponent<ShipFloat>(); flood.Reset(); flood.bed = BedAt; Divide(); funnels = new Funnel[Vessel.Funnels.Length];
-        for (int i = 0; i < funnels.Length; i++) funnels[i] = new Funnel(Find("Funnel_" + (i + 1)), Find("Funnel_" + (i + 1) + "_Wires"), Body(Vessel.Funnels[i].z), effects);
+        for (int i = 0; i < funnels.Length; i++) funnels[i] = new Funnel(Find("Funnel_" + (i + 1)), Find("Funnel_" + (i + 1) + "_Wires"), Body(Vessel.Funnels[i].z), effects) { dry = Above };
         for (int k = 0; k < 2; k++)
         {
             int i = Vessel.Pair(k); if (i < 0) continue; bool old = Ships.Now.titanic; float wide = Vessel.PipeR / 1.1f;
@@ -53,10 +69,11 @@ public partial class Sinking : MonoBehaviour
     void Sail(float dt)
     {
         if (Broken) { going *= Mathf.Exp(-dt / 3); turn *= Mathf.Exp(-dt); wash *= Mathf.Exp(-dt / 3); where += Velocity * dt; Shader.SetGlobalFloat(Wash, wash); return; }
+        if (Held) { going = turn = 0; wash *= Mathf.Exp(-dt); Shader.SetGlobalFloat(Wash, wash); return; }
         if (moored) { if (order != 0 && !flood.Hit) { moored = false; Sounds.Play("Horn", transform.position, 1.2f); effects.Whistle(transform.TransformPoint(Vessel.Whistle)); } else { going = 0; turn = 0; } }
         float want = moored ? 0 : cruise * order * Power;
         going = Mathf.Lerp(going, want, 1 - Mathf.Exp(-dt / 9)); if (Mathf.Abs(going) < .05f && Mathf.Abs(want) < .01f) going = 0;
-        turn = Mathf.Lerp(turn, rudder * 2.1f * going / cruise, 1 - Mathf.Exp(-dt / 2.4f)); ride.Steer(turn * dt); curve = Mathf.Lerp(curve, turn * Mathf.Deg2Rad / Mathf.Max(3, Mathf.Abs(going)), 1 - Mathf.Exp(-dt / 5));
+        turn = Mathf.Lerp(turn, rudder * 2.1f * Nimble * going / cruise, 1 - Mathf.Exp(-dt / 2.4f)); ride.Steer(turn * dt); curve = Mathf.Lerp(curve, turn * Mathf.Deg2Rad / Mathf.Max(3, Mathf.Abs(going)), 1 - Mathf.Exp(-dt / 5));
         wash = Mathf.Lerp(wash, Mathf.Max(0, going) / cruise, 1 - Mathf.Exp(-dt / 4));
         transform.position += Velocity * dt; bumped -= dt; Vector3 shove = Port.Push(this); if (shove != Vector3.zero) { if (!moored) Collide(ToFlat(Port.Touched), -shove.normalized); transform.position += Vector3.ClampMagnitude(shove, dt * 18); if (Mathf.Abs(going) > .6f) Sounds.Level("Grind", transform.position, .8f); going *= Mathf.Exp(-dt * (Mathf.Abs(Vector3.Dot(shove.normalized, Ahead)) > .5f ? 3 : .5f)); } Vector3 p = transform.position, a = Ahead;
         Shader.SetGlobalVector(Place, new Vector4(p.x, p.z, a.x, a.z)); Shader.SetGlobalFloat(Bend, curve); Shader.SetGlobalFloat(Wash, wash * Mathf.Clamp01(1 + flood.y / 25));
@@ -67,9 +84,12 @@ public partial class Sinking : MonoBehaviour
 
     public void ResetShip()
     {
-        Mend(); flood.Reset(); moored = !AtSea; transform.position = AtSea ? FarOut : Port.Berth; going = moored ? 0 : cruise; wash = moored ? 0 : 1; turn = curve = 0; ride.Steer(Mathf.DeltaAngle(ride.Heading, heading0 + (AtSea ? 0 : Port.Yaw))); foreach (var h in holes) if (h.look) { Destroy(h.look.GetComponent<MeshFilter>().sharedMesh); Destroy(h.mat); Destroy(h.look); } holes.Clear(); foreach (var b in boats) b.gameObject.SetActive(true); ShowHoles();
+        Held = false; ride.Still(); Mend(); flood.Reset(); moored = !AtSea; transform.position = AtSea ? FarOut : Port.Berth; going = moored ? 0 : cruise; wash = moored ? 0 : 1; turn = curve = 0; ride.Steer(Mathf.DeltaAngle(ride.Heading, heading0 + (AtSea ? 0 : Port.Yaw))); foreach (var h in holes) if (h.look) { Destroy(h.look.GetComponent<MeshFilter>().sharedMesh); Destroy(h.mat); Destroy(h.look); } holes.Clear(); foreach (var b in boats) b.gameObject.SetActive(true); ShowHoles();
         Push(); ride.Place(); foreach (var f in funnels) f.Reset();     // lift the ship first, or the funnels would fall again at once
     }
+
+    /// Salvage: she floats here from now on, whole and free of her ropes.
+    public void Refloat(Vector3 at, float yaw, float speed) { moored = false; at.y = transform.position.y; transform.position = at; ride.Steer(Mathf.DeltaAngle(ride.Heading, yaw)); going = speed; wash = Mathf.Clamp01(speed / cruise); Push(); ride.Place(); }
 
     /// She pushes something heavy aside, and loses speed.
     public void Bump(float dt, Vector3 toward, Vector3 other) { toward.Normalize(); Vector3 l = ToFlat(other); Collide(Vector3.Dot(toward, Ahead) > .7f ? new Vector3(0, 0, Vessel.Half * .95f) : new Vector3(Mathf.Sign(l.x) * Vessel.Beam, 0, l.z), toward); if (Mathf.Abs(going) > .6f) Sounds.Level("Grind", transform.position, .8f); going *= Mathf.Exp(-dt * .8f); }
@@ -171,7 +191,7 @@ public partial class Sinking : MonoBehaviour
         float dt = Time.deltaTime;
         for (float left = dt; left > 0; left -= .05f)          // small steps, so fast forward gives the same sinking
         {
-            float step = Mathf.Min(left, .05f); Sail(step); if (!flood.Resting) flood.Step(step);
+            float step = Mathf.Min(left, .05f); Sail(step); if (!flood.Resting && !Held) flood.Step(step);
         }
         Wreck(dt); bulk.at = Middle; bulk.yaw = Heading; bulk.on = flood.y > -60 * Vessel.Large; Push(); Holes_(dt);
         for (float left = dt; left > 0; left -= .05f) foreach (var f in funnels) f.Step(Mathf.Min(left, .05f));

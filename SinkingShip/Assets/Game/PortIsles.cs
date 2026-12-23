@@ -9,6 +9,7 @@ public partial class Port
     public static void Stand(int i) { isle = i >= 0; Island = i; origin = isle ? Isles.All[i].port : Vector3.zero; Yaw = isle ? Isles.All[i].yaw : 0; turn = Quaternion.Euler(0, Yaw, 0); if (me) me.Settle(); }
     public static Vector3 In(Vector3 w) { return isle ? Quaternion.Inverse(turn) * (w - origin) : w; }
     public static Vector3 Out(Vector3 l) { return isle ? origin + turn * l : l; }
+    public static bool OnIsle { get { return isle; } } public static Vector2 Landward { get { Vector3 d = turn * Vector3.back; return new Vector2(d.x, d.z); } }        // the way from the open sea to the quay
     public static Vector3 Berth { get { return Out(Vessel.Berth); } }
 
     Bulk.One pier;
